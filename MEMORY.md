@@ -55,41 +55,60 @@
 - `case_detail_screen.dart`: Fixed dark mode contrast bugs and added interactive student solution input.
 - `lesson_screen.dart`: Fixed dark mode contrast for headers and card surfaces.
 - `optibot_chat_screen.dart`: Fully offline operation (no remote avatar requests); corrected theme contrast for bot chat bubbles.
-- `number_parser.dart`: Created `OptiNumberParser` with international comma parsing, Unicode minus normalizer, `normalizeAxis` ($1^\circ..180^\circ$ circular bounds), `axisDifference` ($0^\circ..90^\circ$ shortest distance), and `isAxisMatch` with zero-cylinder tolerance.
-- `optical_cross_painter.dart`: Corrected critical $90^\circ$ meridian inversion so Sphere power renders along cylinder axis and total power renders along perpendicular meridian.
-- `quiz_mode_select_screen.dart`: Eliminated axis bypass bug (`axisDiff >= 179`); integrated `OptiNumberParser` for step-by-step and free practice modes.
-- `app_router.dart`: Isolated modal tool screens outside `ShellRoute` preventing bottom navigation collisions with keyboard inputs.
-- `settings_provider.dart`: Replaced unsafe `as int` and `as bool` casts with `num.toInt()` and safe boolean checks.
-- `OcuLearning Clinical Tools Suite`:
-  - `VisualAcuity`: Snellen (US 20/ft & Metric 6/m), Decimal, logMAR, ETDRS letters, and Low Vision conventions (CF: 1.98, HM: 2.28, LP: 2.70, NLP: 3.00).
-  - `AccommodationResult`: Hofstetter's 1950 amplitude equations (Min, Expected, Max) and Near Add calculation using half-amplitude-in-reserve rule.
-  - `AcaRatioResult`: Heterophoria and Gradient AC/A calculation with Scheiman & Wick diagnostic classifications (Convergence Insufficiency/Excess, Divergence Insufficiency/Excess).
-  - `CctIopResult`: IOP adjustment nomograms (Ehlers 1975, Dresden/Kohlhaas 2006, Doughty & Zaman 2000) with OHTS landmark clinical evidence integration.
-  - Dedicated Material 3 screens: `VisualAcuityScreen`, `AccommodationScreen`, `BinocularAcaScreen`, `CctIopScreen`.
-- `InteractiveOpticalCross`:
-  - Touch-to-rotate interactive axis dialing with real-time Euler's formula meridian power probe.
-  - Smooth spring curved rotation animations.
-  - Dual-cross overlay toggle to compare original vs transposed forms simultaneously.
-  - Deployed in `CalculatorScreen`, `LessonScreen`, and `CaseDetailScreen`.
-- `Test Suite`: Expanded to 31 comprehensive unit and widget tests with 100% pass rate.
-- `speed_challenge_screen.dart`: Removed substring grading exploit; added strict parsed numerical comparison.
-- `daily_session_screen.dart`: Fixed false-positive feedback bug; added red error breakdown card for incorrect student answers.
-- `prentice_result.dart` & `prentice_screen.dart`: Fixed 2D vector calculation to use signed Cartesian coordinates $(v_x, v_y)$ mapped to $360^\circ$ polar angles, correctly reflecting BI/BO/BU/BD anatomical directions for OD and OS.
-- `student_provider.dart`: Resolved DST 23-hour transition streak reset bug by using `DateTime.utc` midnights.
-- `app_router.dart`: Separated the 5 core tabs in `ShellRoute` from full-screen tool, quiz, lesson, and chat screens, eliminating bottom navigation bar and FAB collisions with keyboards and inputs.
-- `Clean Static Analysis & Refactoring`:
-  - `lesson_screen.dart`: Removed unused `optical_cross_painter.dart` import.
-  - `speed_challenge_screen.dart`: Cleaned up unused `_roundFinished` variable and enhanced feedback card to explicitly display the student's selected answer against the correct answer for immediate pedagogical feedback.
-  - `accommodation_screen.dart`: Removed unused import and wired interactive push-up amplitude controls with live Accommodative Insufficiency diagnosis feedback.
-  - `visual_acuity_screen.dart`: Removed unused `bouncing_tap_widget.dart` import.
-  - `optical_cross_painter.dart`: Removed unused `_drawText` method.
-  - `prentice_screen.dart` & `prescription_generator.dart`: Updated constant values to `const` declarations.
-  - `quiz_session_screen.dart` & `quiz_result_screen.dart`: Cleaned up legacy stub comments into clean library re-exports.
-  - `progress_screen.dart`: Upgraded achievement badges grid with interactive modal sheets displaying detailed unlock criteria, clinical milestones, and haptic feedback.
-  - `optibot_engine.dart`: Added full offline NLP intent matching and comprehensive clinical explanations for Visual Acuity, Accommodative Amplitude & Hofstetter formulas, AC/A Ratio & Heterophoria, and Corneal Pachymetry & Goldmann IOP nomograms.
-- `iOS & Mobile Home Screen Widgets Ecosystem`:
-  - `OptiTransposeWidgets.swift`: Native Swift WidgetKit extension implementing `systemSmall`, `systemMedium`, `systemLarge`, and Lock Screen accessories (`accessoryCircular`, `accessoryRectangular`, `accessoryInline`) with SwiftUI, TimelineProvider, AppGroup data sharing, and deep link URL schemes (`optitranspose://daily`, `optitranspose://calculator`, `optitranspose://tools/prentice`).
-  - `widget_data_service.dart`: `WidgetSnapshotData` payload model providing local caching, daily prescription generation, and high-yield clinical pearl rotation.
-  - `widget_gallery_screen.dart`: Interactive Widget Studio featuring an iPhone bezel canvas, live simulated streak states (At-Risk, Goal Completed, Streak Freeze, 15-Day Milestone), size selector, and deep link testing.
-  - Entry points added in `home_screen.dart` and `settings_screen.dart` with direct navigation to `/widgets`.
 
+## Dedicated Release & GitHub Repository (2026-10)
+- **Repository**: `https://github.com/JMR193/OptiTranspose-App.git` (tracked on branch `main`).
+- **Dedication**: Special dedication to Datta integrated into `welcome_screen.dart` and `settings_screen.dart`.
+- **Optical Cross Simulator Upgrade**:
+  - Inverted $Y$ coordinate conversion (`-math.sin(angleRad)` and `math.atan2(-dy, dx)`) so the 90° meridian aligns vertically (superior, 12 o'clock) matching standard ophthalmic TABO convention.
+  - Corrected drag gestures to follow true counterclockwise TABO rotation.
+- **Clinical Transposition Refinements**:
+  - Upgraded `TranspositionCalculator.toric` to support 4-step meniscus surfacing notation (Front Spherical Base Curve +6.00 D, Ocular Back Base Curve, Ocular Back Cross Curve at 90° away), matching `lesson_screen.dart` and `prescription_generator.dart`.
+  - Added pure spherical lens handling ($Cyl = 0.00\text{ D}$) with step-by-step explanations.
+  - Aligned `anteriorFocalPower` and `posteriorFocalPower` in `AstigmatismAnalysis` with optical convergence physics.
+- **Codebase Optimization**:
+  - Removed redundant re-export shim files (`quiz_session_screen.dart`, `quiz_result_screen.dart`).
+  - Achieved **0 errors, 0 warnings, 0 hints** on `dart analyze`.
+  - Verified **32/32 tests passed** on `flutter test`.
+
+Standardized Gradle wrapper, Android Gradle Plugin (AGP), Kotlin, memory, and pubspec constraints across all 6 projects in `C:\Users\drjmr\Videos\`:
+1. `LOW VISION AIDS` (`opti_assist`)
+2. `medication reminder`
+3. `squint`
+4. `TO DO`
+5. `eye calculator`
+6. `law` (`mobile`)
+
+### Standards Enforced Across All 6 Projects:
+- **Gradle Wrapper**: `gradle-8.10.2-all.zip` (resolved incompatible/hallucinated Gradle `9.3.1`/`9.1.0`).
+- **AGP & Kotlin Plugins**:
+  - `com.android.application`: `8.7.3` (resolved non-existent `9.1.0`/`8.9.1`).
+  - `org.jetbrains.kotlin.android`: `2.1.0` (resolved non-existent `2.4.0`/`2.2.20`).
+- **Memory & Optimization Flags (`gradle.properties`)**:
+  - `-Xmx4096m -XX:MaxMetaspaceSize=1024m` (eliminated dangerous 8GB-12GB allocations and machine-specific `java.home` paths).
+  - `android.useAndroidX=true`, `android.enableJetifier=true`.
+  - `android.defaults.buildfeatures.buildconfig=true`.
+  - `android.nonTransitiveRClass=true`, `org.gradle.parallel=true`, `org.gradle.caching=true`.
+- **App Configuration (`build.gradle.kts`)**:
+  - Enforced `buildFeatures { buildConfig = true }` across all projects.
+  - Corrected invalid `compileSdk = 37` to `flutter.compileSdkVersion` where present.
+- **Dart SDK Constraints (`pubspec.yaml`)**:
+  - Corrected impossible constraints (`sdk: ^3.13.2` and `sdk: '>=3.13.0 <4.0.0'`) to compatible range `sdk: '>=3.3.0 <4.0.0'`.
+
+## Clinical Refraction & Visual Acuity Curriculum Research (2026-10)
+Researched and documented comprehensive educational curriculum for optometrists and ophthalmologists:
+1. **Visual Acuity & 6/6 Meaning**: Minimum angle of resolution ($\text{MAR} = 1'$), 5-arcminute optotype geometry, retinal cone mosaic spacing ($4.95\,\mu\text{m}$), Snellen fraction ($d/D$), LogMAR ($\log_{10}(\text{MAR})$), and pinhole aperture physics ($1.0\text{--}1.2\,\text{mm}$).
+2. **Subjective Refraction Protocols**: 4-phase standard: Best Sphere (Fogging & MPMVA), JCC axis/power refinement (with spherical equivalent maintenance: $+0.25\,\text{D}$ sph for every $-0.50\,\text{D}$ cyl), Duochrome chromatic aberration verification (RAM-GAP rule), and Binocular Balancing (von Graefe vertical prism dissociation).
+3. **Presbyopia & Near Refraction**: Hofstetter's amplitude equations, 50% sustained reserve rule, Fused Cross Cylinder (FCC) grid test, and NRA/PRA midpoint balance.
+4. **Objective Refraction**: Streak retinoscopy (plane vs concave mirror, with/against motion, working distance deduction, scissor reflex).
+5. **Ophthalmic Instruments**: Phoropter auxiliary dials (PH, R, P, WM, RM, RL, GL, $\pm 0.50$, Risley rotary prisms), lensometry ($F'_v$, prism displacement $\Delta = cF$), keratometry (Javal's rule), and slit lamp biomicroscopy illumination techniques.
+
+## Implemented Features & Upgrades (2026-10)
+- `clinical_abbreviation.dart`: Master domain entity containing 150+ categorized optometry and ophthalmology short forms across 6 specialties (Anatomy & Acuity, Refraction & Optics, Binocular Vision, Cornea & Anterior, Glaucoma & Retina, Pharmacology & Rx).
+- `abbreviations_screen.dart`: Interactive search, category filtering, prescription usage examples, clinical pearls, copy-to-clipboard, and interactive Flashcard Study Mode.
+- `app_router.dart`: Added `/tools/abbreviations` route.
+- `home_screen.dart`: Added Clinical Acronyms and Refraction Protocols to the Advanced Tools grid.
+- `learn_home_screen.dart`: Added 6 new clinical lessons (`va_6_6`, `subjective_refraction`, `binocular_balancing`, `presbyopia_near`, `streak_retinoscopy`, `instruments_master`) and a prominent Clinical Abbreviations hero banner.
+- `lesson_screen.dart`: Implemented comprehensive step-by-step curricula with formulas, worked examples, and clinical traps for all 6 new topics.
+- `concepts_qa.json`: Enriched OptiBot with answers on 6/6 acuity, subjective refraction protocols, JCC rules, duochrome RAM-GAP, and optometry abbreviations.
+- Bug Fixes: Fixed missing `Prescription` import in `daily_session_screen.dart`, added `context` parameter to `_badgesCard` in `progress_screen.dart`, resolved invalid method in `widget_data_service.dart`, verified 0 analyzer issues with `dart analyze`.
