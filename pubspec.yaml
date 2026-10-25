@@ -1,0 +1,59 @@
+name: optitranspose
+description: OptiTranspose — AI-powered optometry transposition learning app for students.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.5.1
+
+  # Navigation
+  go_router: ^14.2.7
+
+  # Offline Storage - Key-Value & Fast Local DB
+  hive_flutter: ^1.1.0
+  path_provider: ^2.1.3
+  path: ^1.9.0
+
+  # Notifications
+  flutter_local_notifications: ^17.2.2
+
+  # AI Chat UI
+  dash_chat_2: ^0.0.21
+
+  # Charts & Data Visualization
+  fl_chart: ^0.69.0
+
+  # Animations
+  lottie: ^3.1.2
+
+  # Utilities
+  intl: ^0.19.0
+  timezone: ^0.9.4
+  share_plus: ^10.0.0
+  uuid: ^4.4.2
+  collection: ^1.18.0
+  equatable: ^2.0.5
+
+  cupertino_icons: ^1.0.8
+  dynamic_color: ^1.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/animations/
+    - assets/knowledge/
+    - assets/brand/

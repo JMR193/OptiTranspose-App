@@ -1,0 +1,9 @@
+{
+  "forgot cylinder sign flip": "This is Error E002 — the most common transposition mistake! The cylinder MUST always change sign. If you started with +1.50, your answer must have -1.50. If you started with -2.25, your answer must have +2.25. Quick check: look at your original cylinder and your answer's cylinder — the signs must be OPPOSITE. Same sign = wrong!",
+  "wrong sphere addition": "This is Error E001 — failing to add sphere and cylinder algebraically. Remember: +2.00 + (-1.50) = +0.50, NOT +3.50! Always include the signs when adding. Use a number line if needed: start at +2.00, move -1.50 steps to the left, end at +0.50.",
+  "axis overflow": "This is Error E003 — producing an axis outside the 1-180° range. Valid axis: always 1° to 180°. If your calculation gives 0° or 180+, use these corrections: If result is 0°, use 180°. If result is > 180°, subtract 180°. If result is < 1°, add 180°.",
+  "axis wrong direction": "This is Error E004 — rotating the axis the wrong way. Rule: if axis ≤ 90°, ADD 90°. If axis > 90°, SUBTRACT 90°. You cannot always just add — this depends on the original axis value!",
+  "forgot to update sphere": "This is Error E001 variant — keeping the original sphere instead of adding the cylinder to it. The sphere ALWAYS changes in simple transposition. The only exception is SE calculation (SE = Sphere + Cyl/2), but even then the sphere changes!",
+  "mixed up sphere and cylinder": "Sphere and cylinder have different roles! Sphere = overall power (both meridians), Cylinder = extra power added in ONE meridian. They must not be swapped. Double check: which number had the axis? That one is the cylinder.",
+  "axis tolerance": "ANSI Z80.1 tolerance for axis: For cylinder ≥ 1.50D, tolerance is only ±2°! Even a 5° error can cause significant visual disturbance. For patient comfort, always aim for exact axis. In clinic, this is the most common source of patient complaints after spectacle fitting."
+}

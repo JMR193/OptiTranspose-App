@@ -1,0 +1,10 @@
+# Template for signing your release builds for Google Play Store upload
+# To generate an upload keystore on Windows:
+# keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# Once generated, save this file as 'key.properties' in this directory (android/key.properties)
+# and NEVER commit key.properties or upload-keystore.jks to public git repositories!
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

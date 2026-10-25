@@ -1,0 +1,29 @@
+{
+  "tips": [
+    "Remember the mnemonic: ADD, FLIP, ROTATE — the three steps of simple transposition!",
+    "Always check your axis is between 1° and 180° after transposition.",
+    "The spherical equivalent places the circle of least confusion on the retina.",
+    "Ophthalmologists write plus cylinder; optometrists use minus cylinder. Transposition bridges the two!",
+    "Practice makes permanent — not just perfect. Make sure you're practising correctly!",
+    "If your axis result is 0° or 180°, double-check — valid range is 1° to 180°.",
+    "A quick check: the optical power should be the same in both transposed forms. Use the optical cross to verify!",
+    "Vertex distance matters most for powers above ±4.00D. Always check if vertex compensation is needed.",
+    "The spherical equivalent is your go-to for low astigmatism contact lens fitting.",
+    "For toric transposition, always start from the minus cylinder form.",
+    "The two principal meridians of any spherocylindrical lens are ALWAYS exactly 90° apart.",
+    "When in doubt, draw an optical cross! It makes transposition visual and intuitive.",
+    "ANSI axis tolerance is ±2° for cylinders over 1.50D — accuracy is critical for patient comfort.",
+    "The cylinder sign flip and the axis rotation are inseparable — always do both steps!",
+    "SE = Sphere + Cyl/2. The axis is irrelevant for SE — it's purely a power calculation.",
+    "Vertex distance formula: F2 = F1 / (1 - d×F1). Remember: d must be in metres, not mm!",
+    "A sphere of +5.00 at a vertex of 14mm has a different effective power at the cornea than at 12mm.",
+    "In minus cylinder form, the axis indicates the direction of maximum power.",
+    "In plus cylinder form, the axis indicates the direction of minimum power.",
+    "To double-check transposition: retranspose your answer — you should get back the original prescription!",
+    "The mnemonic 'SAS' — Subtract 90 if axis is above 90, Add 90 if axis is at or below 90.",
+    "Plano (0.00) sphere + cylinder = the cylinder becomes the new sphere after transposition!",
+    "A balanced prescription has equal cylinder powers on both eyes — important for binocular comfort.",
+    "Test yourself daily! Even 5 minutes of practice builds fluency over time.",
+    "OptiBot tracks your errors — ask 'show my error patterns' anytime to get targeted revision!"
+  ]
+}

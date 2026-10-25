@@ -1,0 +1,197 @@
+[
+  {
+    "id": "1",
+    "title": "The Ophthalmologist's Prescription",
+    "emoji": "👨‍⚕️",
+    "scenario": "A patient brings in a prescription from their ophthalmologist: +3.00 / +1.50 × 90°. Your lab only surfaces lenses in minus cylinder form.",
+    "question": "What is the correct minus cylinder form for this prescription?",
+    "answerRx": {
+      "sphere": 4.50,
+      "cylinder": -1.50,
+      "axis": 180
+    },
+    "explanation": "Ophthalmologists typically prescribe in plus cylinder form. To transpose to minus cylinder (the standard for optometry and optical labs):\n\n1. Add sphere and cylinder: +3.00 + 1.50 = +4.50 (New Sphere)\n2. Change cylinder sign: +1.50 becomes -1.50 (New Cylinder)\n3. Rotate axis by 90°: 90° + 90° = 180° (New Axis)\n\nThe result is +4.50 / -1.50 × 180°."
+  },
+  {
+    "id": "2",
+    "title": "The Axis Tolerance Mistake",
+    "emoji": "⚠️",
+    "scenario": "A patient with a high cylinder complains that the floor looks tilted and their vision is blurry in their right eye. You check their new glasses against their prescription. The Rx is -1.00 / -3.50 × 170°. The lensometry reading of their glasses is -1.00 / -3.50 × 176°.",
+    "question": "Is this lens within ANSI Z80.1 tolerance, and what should you do?",
+    "answerRx": {
+      "sphere": -1.00,
+      "cylinder": -3.50,
+      "axis": 170
+    },
+    "explanation": "The lens is NOT within tolerance and must be remade. According to ANSI Z80.1 standards, for a cylinder power greater than 1.50D (this patient has -3.50D), the axis tolerance is only ±2°. A 6° error will induce significant unwanted prism and oblique astigmatism, directly causing the tilted floor sensation and blur."
+  },
+  {
+    "id": "3",
+    "title": "The High Myope Contact Lens Fit",
+    "emoji": "👁️",
+    "scenario": "You are fitting a -8.50 DS myope with soft spherical contact lenses. The spectacle prescription was refracted at a vertex distance of 12mm.",
+    "question": "What is the equivalent contact lens power?",
+    "answerRx": {
+      "sphere": -7.75,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "Because the spectacle power is greater than ±4.00D, we must compensate for vertex distance. Moving a minus lens closer to the eye increases its effective minus power, so the contact lens needs less minus power than the spectacles.\n\nUsing the formula F2 = F1 / (1 - d × F1):\nd = 12mm = 0.012m\nF1 = -8.50D\nF2 = -8.50 / (1 - (0.012 × -8.50))\nF2 = -8.50 / (1 + 0.102)\nF2 = -8.50 / 1.102 = -7.71D\n\nThe closest standard contact lens power is -7.75D."
+  },
+  {
+    "id": "4",
+    "title": "The Mixed Cylinder Prescription",
+    "emoji": "🔀",
+    "scenario": "A patient's refraction is plano / +2.00 × 45°. They want to buy a pair of swimming goggles that only come in spherical powers.",
+    "question": "What spherical equivalent power should you recommend?",
+    "answerRx": {
+      "sphere": 1.00,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "First, find the Spherical Equivalent (SE). SE = Sphere + (Cylinder / 2).\nSphere = 0.00\nCylinder = +2.00\nSE = 0.00 + (+2.00 / 2) = +1.00D.\n\nThe SE places the circle of least confusion on the retina, providing the best compromise vision when astigmatism cannot be corrected (such as with spherical swimming goggles)."
+  },
+  {
+    "id": "5",
+    "title": "The Toric Lens Lab Order",
+    "emoji": "🔩",
+    "scenario": "A lab technician needs to cut a toric lens for a prescription of -2.00 / +1.00 × 90°. They ask you for the powers in the two principal meridians.",
+    "question": "What is the power in the 180° meridian?",
+    "answerRx": {
+      "sphere": -1.00,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "First, transpose to minus cylinder if you prefer (or use the optical cross directly).\nPlus cyl form: -2.00 / +1.00 × 90°.\nThe sphere power (-2.00) lies along the axis (90°).\nThe power 90° away (at 180°) is the sphere + cylinder = -2.00 + 1.00 = -1.00D.\nSo the power in the 180° meridian is -1.00D."
+  },
+  {
+    "id": "6",
+    "title": "The Anisometropic Child",
+    "emoji": "👦",
+    "scenario": "A 7-year-old child's retinoscopy reveals:\nOD: +4.00 / -0.50 × 180°\nOS: +1.00 / -0.25 × 180°\nYou want to prescribe the full spherical equivalent for the right eye to prevent amblyopia, but you decide not to prescribe the small cylinders yet.",
+    "question": "What is the spherical equivalent for the right eye (OD)?",
+    "answerRx": {
+      "sphere": 3.75,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "OD Spherical Equivalent = Sphere + (Cyl/2).\n+4.00 + (-0.50 / 2) = +4.00 - 0.25 = +3.75D.\nBy prescribing +3.75 DS, you place the circle of least confusion on the retina, giving the best possible visual acuity without the cylinder correction."
+  },
+  {
+    "id": "7",
+    "title": "Post-LASIK Residual Rx",
+    "emoji": "💊",
+    "scenario": "A patient who had LASIK 10 years ago comes in complaining of night driving difficulties. Refraction is -0.25 / -0.75 × 35°. The ophthalmologist requests the prescription in plus cylinder form.",
+    "question": "What is the plus cylinder form?",
+    "answerRx": {
+      "sphere": -1.00,
+      "cylinder": 0.75,
+      "axis": 125
+    },
+    "explanation": "Transpose to plus cylinder:\n1. New Sphere = -0.25 + (-0.75) = -1.00\n2. New Cylinder = +0.75\n3. New Axis = 35° + 90° = 125°\nResult: -1.00 / +0.75 × 125°."
+  },
+  {
+    "id": "8",
+    "title": "The Oblique Astigmat",
+    "emoji": "🌀",
+    "scenario": "A patient has a prescription of Plano / -4.00 × 45°. They look through the optical centre. What is the optical power exactly along the 90° meridian?",
+    "question": "What is the power in the 90° meridian?",
+    "answerRx": {
+      "sphere": -2.00,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "Use the formula for power in an oblique meridian: Dt = Ds + Dc × sin²(θ).\nθ is the angle between the cylinder axis (45°) and the meridian of interest (90°).\nθ = 90° - 45° = 45°.\nDt = 0.00 + (-4.00) × sin²(45°)\nDt = 0.00 + (-4.00) × (0.707)²\nDt = 0.00 + (-4.00) × 0.5\nDt = -2.00D."
+  },
+  {
+    "id": "9",
+    "title": "The Over-Minused Patient",
+    "emoji": "😣",
+    "scenario": "A patient's current glasses are -3.50 / -1.00 × 90°. Your new refraction is -2.75 / -1.00 × 90°. The patient says the new lenses are 'blurrier' but you know they are accommodating through the extra minus in their old glasses.",
+    "question": "What is the difference in Spherical Equivalent between the old and new glasses?",
+    "answerRx": {
+      "sphere": 0.75,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "Old SE = -3.50 + (-1.00/2) = -4.00D.\nNew SE = -2.75 + (-1.00/2) = -3.25D.\nThe difference is 0.75D. The patient was over-minused by 0.75D, forcing their eyes to accommodate constantly to see clearly. The new prescription will relax their accommodation, though it may feel 'weird' or less 'sharp' initially until the ciliary muscle relaxes."
+  },
+  {
+    "id": "10",
+    "title": "The Exam Question Trap",
+    "emoji": "🎓",
+    "scenario": "A common board exam question asks: 'Transpose -1.00 / +2.00 × 180°'. Many students get the axis wrong.",
+    "question": "What is the correct minus cylinder transposition?",
+    "answerRx": {
+      "sphere": 1.00,
+      "cylinder": -2.00,
+      "axis": 90
+    },
+    "explanation": "1. New Sphere = -1.00 + (+2.00) = +1.00\n2. New Cylinder = -2.00\n3. New Axis: Since 180° > 90°, we subtract 90°. 180° - 90° = 90°.\nResult: +1.00 / -2.00 × 90°.\n(The trap is adding 90 to 180 to get 270°, which is outside the standard 1-180° notation range)."
+  },
+  {
+    "id": "11",
+    "title": "Historical Optics: The 1950s Aphakic Cataract Patient",
+    "emoji": "📜",
+    "scenario": "Before Sir Harold Ridley's PMMA intraocular lens (IOL) revolution became widespread, cataract extraction rendered patients completely aphakic. An elderly patient in 1954 underwent intracapsular cataract extraction (ICCE) and was prescribed a thick lenticular spectacle lens: +11.50 / +1.50 × 90° at a 13mm vertex distance.",
+    "question": "What is the optical lab minus-cylinder surfacing prescription for this aphakic lens?",
+    "answerRx": {
+      "sphere": 13.00,
+      "cylinder": -1.50,
+      "axis": 180
+    },
+    "explanation": "Historical Ophthalmic Note: Aphakic spectacles induced ~25-30% image magnification, massive spherical aberration, and a notorious 'jack-in-the-box' ring scotoma due to prismatic prismatic peripheral jump.\n\nTo transpose for optical lab surfacing:\n1. New Sphere: +11.50 + (+1.50) = +13.00 D\n2. New Cylinder: Invert sign: +1.50 → -1.50 D\n3. New Axis: 90° + 90° = 180°\nSurfacing specification: +13.00 / -1.50 × 180°."
+  },
+  {
+    "id": "12",
+    "title": "Contemporary Optics: High Index Chromatic Dispersion",
+    "emoji": "🌈",
+    "scenario": "A -7.00 / -2.00 × 180° high myope requests the thinnest possible lenses. A dispenser fits them in 1.59 polycarbonate (Abbe value 30). The patient returns with complaints of color fringing (rainbow haloes around high-contrast edges) whenever looking away from optical center.",
+    "question": "Transpose this prescription to plus cylinder form for the prescribing ophthalmologist's record.",
+    "answerRx": {
+      "sphere": -9.00,
+      "cylinder": 2.00,
+      "axis": 90
+    },
+    "explanation": "Optical Physics Insight: Transverse chromatic aberration (TCA) is calculated as TCA = Δ / ν (Prism divided by Abbe number). Polycarbonate has a low Abbe value of 30, producing twice the chromatic dispersion of CR-39 (Abbe 58) or MR-8 (1.60 index, Abbe 41).\n\nPlus-cylinder transposition:\n1. New Sphere: -7.00 + (-2.00) = -9.00 D\n2. New Cylinder: -2.00 → +2.00 D\n3. New Axis: 180° - 90° = 90°\nResult: -9.00 / +2.00 × 90°."
+  },
+  {
+    "id": "13",
+    "title": "Dispensing Optics: Prentice Prismatic Decentration",
+    "emoji": "📐",
+    "scenario": "A patient's distance prescription is OD: -4.00 DS, OS: -1.00 DS. The optical finishing lab mistakenly edgethed both lenses 5mm outward (temporally) from the patient's visual axes.",
+    "question": "What is the induced horizontal prismatic imbalance between the two eyes (OD - OS)?",
+    "answerRx": {
+      "sphere": 1.50,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "Prentice's Rule: Δ = c × F (c in cm, F in diopters).\n• OD decentration: 0.5 cm × 4.00 D = 2.00Δ Base In (minus lens decentred temporally induces BI).\n• OS decentration: 0.5 cm × 1.00 D = 0.50Δ Base In.\nDifferential asymmetric disparity between the eyes is: 2.00Δ - 0.50Δ = 1.50Δ Base In (cumulative binocular divergence demand: 2.00Δ + 0.50Δ = 2.50Δ BI).\nANSI Z80.1 horizontal prism tolerance is ±0.67Δ, so this job far exceeds tolerance and must be remade."
+  },
+  {
+    "id": "14",
+    "title": "Futuristic Optics: Wavefront-Guided Aberrometry",
+    "emoji": "🌌",
+    "scenario": "A refractive surgery patient undergoes Hartmann-Shack wavefront aberrometry. The second-order Zernike polynomials calculate a spherocylindrical lower-order defocus of +1.25 / -2.50 × 165°, alongside significant positive spherical aberration (Z_4^0). The surgical planning software requests the prescription in plus-cylinder notation.",
+    "question": "What is the plus-cylinder wavefront refraction?",
+    "answerRx": {
+      "sphere": -1.25,
+      "cylinder": 2.50,
+      "axis": 75
+    },
+    "explanation": "Wavefront Optics Insight: Wavefront aberrometers decompose optical path difference (OPD) into orthogonal Zernike polynomials. Radial order 2 corresponds to sphere (Z_2^0 defocus) and astigmatism (Z_2^-2, Z_2^2). Higher-order aberrations (HOAs like spherical aberration Z_4^0 and coma Z_3^±1) cannot be corrected by standard spherocylinders and require custom wavefront ablation or freeform optics.\n\nTransposition:\n1. New Sphere = +1.25 + (-2.50) = -1.25 D\n2. New Cylinder = +2.50 D\n3. New Axis = 165° - 90° = 75°\nResult: -1.25 / +2.50 × 75°."
+  },
+  {
+    "id": "15",
+    "title": "Smart AR Headsets: Vergence-Accommodation Optical Conflict",
+    "emoji": "🥽",
+    "scenario": "A software engineer develops augmented reality (AR) smart glasses with waveguide optical combiners collimated to a virtual focal plane of 2.0 meters (-0.50 D vergence). A myopic user wearing spectacles with -3.50 / -1.00 × 90° uses the headset without optical inserts. What is their effective total distance refractive target (Spectacle + AR display)?",
+    "question": "Calculate the combined Spherical Equivalent refractive demand at the cornea.",
+    "answerRx": {
+      "sphere": -4.50,
+      "cylinder": 0.0,
+      "axis": 0
+    },
+    "explanation": "AR Optics Engineering: In near-eye displays (NEDs), optical waveguides project virtual images with fixed vergence (typically -0.50 D for 2m virtual distance). When the user views objects closer than 2m, an accommodation-vergence conflict (VAC) arises.\n\nUser spectacle SE = -3.50 + (-1.00 / 2) = -4.00 D.\nAdding the AR virtual collimation offset of -0.50 D:\nTotal effective refractive demand = -4.00 D + (-0.50 D) = -4.50 D Spherical Equivalent."
+  }
+]
