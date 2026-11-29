@@ -18,7 +18,7 @@ enum CornealCurvatureClassification {
   flat('Flat Cornea (Cornea Plana / Post-Refractive)', 'Average K < 41.50 D. Requires flat contact lens base curves.'),
   normal('Normal Corneal Curvature', 'Average K between 41.50 D and 45.00 D (typical human adult range).'),
   steep('Steep Cornea (Keratoconus Suspect)', 'Average K 46.50 D to 50.00 D. Evaluate for subclinical ectasia.'),
-  keratoconusModerate('Moderate Keratoconus / Ectasia', 'Steep K 50.00 D to 55.00 D. Significant apical protrustion.'),
+  keratoconusModerate('Moderate Keratoconus / Ectasia', 'Steep K 50.00 D to 55.00 D. Significant apical protrusion.'),
   keratoconusSevere('Severe Keratoconus', 'Steep K > 55.00 D. High risk of apical scarring or hydrops.');
 
   final String title;

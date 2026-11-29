@@ -197,15 +197,23 @@ class OptiBotEngine {
       }
     }
 
-    // 2. Symbolic Prescription Matcher
+    // 2. Dual-Eye Prescription Matcher (OD & OS together)
+    final detectedDualRx = _tryParseDualEye(trimmedInput);
+    if (detectedDualRx != null) {
+      final dualResp = _generateDualEyeResponse(detectedDualRx.$1, detectedDualRx.$2);
+      _history.add(dualResp);
+      return [dualResp];
+    }
+
+    // 3. Symbolic Prescription Matcher (Single Eye)
     final detectedRx = _tryParsePrescription(trimmedInput);
     if (detectedRx != null) {
-      final rxResp = _generateRxAnalysisResponse(detectedRx);
+      final rxResp = _generateRxAnalysisResponse(detectedRx, userPrompt: trimmedInput);
       _history.add(rxResp);
       return [rxResp];
     }
 
-    // 3. Symbolic Keratometry Matcher
+    // 4. Symbolic Keratometry Matcher
     final detectedK = _tryParseKeratometry(trimmedInput);
     if (detectedK != null) {
       final kResp = _generateKeratometryResponse(detectedK);
@@ -351,6 +359,78 @@ class OptiBotEngine {
 
   // ── Symbolic Rx and Keratometry Engines ────────────────────────────────────
 
+  /// Tries to parse dual-eye input (OD and OS)
+  (Prescription, Prescription)? _tryParseDualEye(String input) {
+    final lower = input.toLowerCase();
+    final hasOd = lower.contains('od') || lower.contains('re') || lower.contains('right');
+    final hasOs = lower.contains('os') || lower.contains('le') || lower.contains('left');
+    if (!hasOd || !hasOs) return null;
+
+    final splitRegex = RegExp(r'(?:os|le|left(?:\s*eye)?)\s*[:=-]?', caseSensitive: false);
+    final match = splitRegex.firstMatch(input);
+    if (match == null) return null;
+
+    final firstPart = input.substring(0, match.start);
+    final secondPart = input.substring(match.end);
+
+    final rx1 = _tryParsePrescription(firstPart);
+    final rx2 = _tryParsePrescription(secondPart);
+
+    if (rx1 != null && rx2 != null) {
+      return (rx1, rx2);
+    }
+    return null;
+  }
+
+  /// Generates a complete binocular clinical consultation card
+  OptiBotMessage _generateDualEyeResponse(Prescription od, Prescription os) {
+    final odTrans = TranspositionCalculator.simple(od);
+    final osTrans = TranspositionCalculator.simple(os);
+    final odSe = TranspositionCalculator.sphericalEquivalent(od);
+    final osSe = TranspositionCalculator.sphericalEquivalent(os);
+    final odAstig = AstigmatismAnalysis.analyze(od);
+    final osAstig = AstigmatismAnalysis.analyze(os);
+
+    final sphDiff = (od.sphere - os.sphere).abs();
+    final hasAniso = sphDiff >= 2.00;
+
+    final sb = StringBuffer();
+    sb.writeln('👁️ **Binocular Dual-Eye (OD & OS) Optical Consultation**\n');
+
+    sb.writeln('🔵 **Right Eye (OD)**:');
+    sb.writeln('• Original Rx: `${od.formatted}`');
+    sb.writeln('• Transposed: `${odTrans.transposed?.formatted ?? od.formatted}`');
+    sb.writeln('• Spherical Equivalent (SE): `${odSe.summary}`');
+    sb.writeln('• Astigmatism: ${odAstig.type.title} (${odAstig.axisType.title})\n');
+
+    sb.writeln('🟣 **Left Eye (OS)**:');
+    sb.writeln('• Original Rx: `${os.formatted}`');
+    sb.writeln('• Transposed: `${osTrans.transposed?.formatted ?? os.formatted}`');
+    sb.writeln('• Spherical Equivalent (SE): `${osSe.summary}`');
+    sb.writeln('• Astigmatism: ${osAstig.type.title} (${osAstig.axisType.title})\n');
+
+    sb.writeln('⚖️ **Binocular Balance & Clinical Assessment**:');
+    if (hasAniso) {
+      sb.writeln('⚠️ **Significant Anisometropia Detected** (${sphDiff.toStringAsFixed(2)} D difference)!');
+      sb.writeln('• High risk of **aniseikonia** (~1% retinal image size disparity per dioptre of anisometropia).');
+      sb.writeln('• Downward gaze through multifocals may induce vertical prismatic imbalance (Prentice\'s rule). Consider slab-off bicentric grinding or contact lenses (Knapp\'s law).');
+    } else {
+      sb.writeln('✅ **Harmonious Spherical Balance**: Inter-eye sphere difference is ${sphDiff.toStringAsFixed(2)} D (within normal physiological tolerance ≤1.00 D).');
+    }
+
+    return OptiBotMessage(
+      text: sb.toString(),
+      isBot: true,
+      timestamp: DateTime.now(),
+      options: const [
+        OptiBotChoiceOption(label: '📐 Open Both in Transposition Calculator', payload: 'open calculator', iconEmoji: '📐', routeToOpen: '/calculator'),
+        OptiBotChoiceOption(label: '📖 Rx Guide & Glossary', payload: 'open optical glossary', iconEmoji: '📖', routeToOpen: '/tools/optical-glossary'),
+        OptiBotChoiceOption(label: '🔺 Check Prentice Induced Prism', payload: 'open prentice', iconEmoji: '🔺', routeToOpen: '/tools/prentice'),
+        OptiBotChoiceOption(label: '⚡ Test My Knowledge', payload: 'test me', iconEmoji: '⚡'),
+      ],
+    );
+  }
+
   /// Tries to parse any spherocylinder or pure sphere input
   Prescription? _tryParsePrescription(String input) {
     var clean = input.replaceAll('deg', '').replaceAll('°', '').replaceAll('DS', '').replaceAll('DC', '').replaceAll('ds', '').replaceAll('dc', '').trim();
@@ -386,21 +466,39 @@ class OptiBotEngine {
   }
 
   /// Generates a complete clinical breakdown card for any detected prescription
-  OptiBotMessage _generateRxAnalysisResponse(Prescription rx) {
+  OptiBotMessage _generateRxAnalysisResponse(Prescription rx, {String? userPrompt}) {
     final trans = TranspositionCalculator.simple(rx);
     final se = TranspositionCalculator.sphericalEquivalent(rx);
     final astig = AstigmatismAnalysis.analyze(rx);
     final vertex = TranspositionCalculator.vertexDistance(rx, 12.0);
 
+    final promptLower = userPrompt?.toLowerCase() ?? '';
+    final isExplicitTransposition = promptLower.contains('transpose') || promptLower.contains('flip') || promptLower.contains('rule');
+
     final sb = StringBuffer();
-    sb.writeln('🔎 **Real-Time Prescription Optical Analysis**\n');
-    sb.writeln('• **Input Rx**: `${rx.formatted}`');
-    sb.writeln('• **Transposed Rx**: `${trans.transposed?.formatted ?? rx.formatted}`');
-    sb.writeln('• **Spherical Equivalent (SE)**: `${se.summary}` (Places CLC on retina)');
-    sb.writeln('• **Astigmatism Form**: ${astig.type.title}');
-    sb.writeln('• **Axis Classification**: ${astig.axisType.title}');
-    sb.writeln('• **Interval of Sturm**: ${astig.intervalOfSturmDiopters.toStringAsFixed(2)} D');
-    sb.writeln('• **Vertex Shift (12mm BVD → Cornea)**: `${vertex.summary}`\n');
+    if (isExplicitTransposition && trans.steps.isNotEmpty) {
+      sb.writeln('📐 **Step-by-Step Transposition Proof for `${rx.formatted}`:**\n');
+      for (int i = 0; i < trans.steps.length; i++) {
+        final step = trans.steps[i];
+        sb.writeln('${i + 1}️⃣ **${step.title}**: ${step.rule}');
+        sb.writeln('   • **Calculation**: ${step.calculation} = **${step.result}**');
+        if (step.hint != null) sb.writeln('   • *Clinical Note*: ${step.hint}');
+        sb.writeln();
+      }
+      sb.writeln('🎯 **Final Transposed Rx**: `${trans.transposed?.formatted ?? rx.formatted}`');
+      sb.writeln('• **Spherical Equivalent (SE)**: `${se.summary}`');
+      sb.writeln('• **Astigmatism Form**: ${astig.type.title} (${astig.axisType.title})\n');
+    } else {
+      sb.writeln('🔎 **Real-Time Prescription Optical Analysis**\n');
+      sb.writeln('• **Input Rx**: `${rx.formatted}`');
+      sb.writeln('• **Transposed Rx**: `${trans.transposed?.formatted ?? rx.formatted}`');
+      sb.writeln('• **Spherical Equivalent (SE)**: `${se.summary}` (Places CLC on retina)');
+      sb.writeln('• **Astigmatism Form**: ${astig.type.title}');
+      sb.writeln('• **Axis Classification**: ${astig.axisType.title}');
+      sb.writeln('• **Interval of Sturm**: ${astig.intervalOfSturmDiopters.toStringAsFixed(2)} D');
+      sb.writeln('• **Vertex Shift (12mm BVD → Cornea)**: `${vertex.summary}`\n');
+    }
+
     sb.writeln('Choose an action to explore this lens:');
 
     return OptiBotMessage(
@@ -704,7 +802,7 @@ class OptiBotEngine {
       {
         'question': 'Transpose this ophthalmologist prescription to minus cylinder:\n**+2.00 / +1.50 × 75°**',
         'answer': '+3.50 / -1.50 x 165',
-        'explanation': 'Step 1: +2.00 + (+1.50) = +3.50 DS\nStep 2: Flip sign: −1.50 DC\nStep 3: 75° + 90° = 165°\nResult: +3.50 / −1.50 × 165°',
+        'explanation': 'Step 1 (New Sphere): +2.00 + (+1.50) = +3.50 DS\nStep 2 (New Cylinder): Flip sign: −1.50 DC\nStep 3 (New Axis): 75° ≤ 90° ➔ 75° + 90° = 165°\nResult: +3.50 / −1.50 × 165°',
         'options': [
           const OptiBotChoiceOption(label: 'A. +3.50 / -1.50 × 165°', payload: '+3.50 / -1.50 x 165', iconEmoji: '🅰️'),
           const OptiBotChoiceOption(label: 'B. +2.00 / -1.50 × 165°', payload: '+2.00 / -1.50 x 165', iconEmoji: '🅱️'),
@@ -713,9 +811,42 @@ class OptiBotEngine {
         ],
       },
       {
-        'question': 'What is the Spherical Equivalent of:\n**+4.00 / −2.00 × 90°**?',
+        'question': 'Transpose this minus-cylinder prescription to plus-cylinder form:\n**−3.50 / −2.00 × 120°**',
+        'answer': '-5.50 / +2.00 x 30',
+        'explanation': 'Step 1 (New Sphere): −3.50 + (−2.00) = −5.50 DS\nStep 2 (New Cylinder): Flip sign: +2.00 DC\nStep 3 (New Axis): 120° > 90° ➔ 120° − 90° = 30°\nResult: −5.50 / +2.00 × 30°',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. -5.50 / +2.00 × 30°', payload: '-5.50 / +2.00 x 30', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. -1.50 / +2.00 × 30°', payload: '-1.50 / +2.00 x 30', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. -5.50 / -2.00 × 120°', payload: '-5.50 / -2.00 x 120', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. -3.50 / +2.00 × 30°', payload: '-3.50 / +2.00 x 30', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'What is the transposed form of this plano-cylinder lens:\n**Plano / −3.00 × 45°**?',
+        'answer': '-3.00 / +3.00 x 135',
+        'explanation': 'Step 1: 0.00 + (−3.00) = −3.00 DS\nStep 2: Flip sign: +3.00 DC\nStep 3: 45° + 90° = 135°\nResult: −3.00 / +3.00 × 135°',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. -3.00 / +3.00 × 135°', payload: '-3.00 / +3.00 x 135', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. Plano / +3.00 × 135°', payload: 'Plano / +3.00 x 135', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. +3.00 / -3.00 × 135°', payload: '+3.00 / -3.00 x 135', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. -3.00 / -3.00 × 45°', payload: '-3.00 / -3.00 x 45', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'Transpose this boundary-axis prescription:\n**+1.00 / −1.00 × 90°**',
+        'answer': '0.00 / +1.00 x 180',
+        'explanation': 'Step 1: +1.00 + (−1.00) = Plano (0.00 DS)\nStep 2: Flip sign: +1.00 DC\nStep 3: Axis 90° ≤ 90° ➔ 90° + 90° = 180°\nResult: Plano / +1.00 × 180°',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. Plano / +1.00 × 180°', payload: '0.00 / +1.00 x 180', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. +2.00 / +1.00 × 180°', payload: '+2.00 / +1.00 x 180', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. Plano / -1.00 × 180°', payload: '0.00 / -1.00 x 180', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. +1.00 / +1.00 × 90°', payload: '+1.00 / +1.00 x 90', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'What is the Spherical Equivalent (SE) of:\n**+4.00 / −2.00 × 90°**?',
         'answer': '+3.00',
-        'explanation': 'SE = Sphere + (Cylinder ÷ 2) = +4.00 + (−1.00) = +3.00 DS',
+        'explanation': 'SE = Sphere + (Cylinder ÷ 2) = +4.00 + (−1.00) = +3.00 DS (Places Circle of Least Confusion on retina)',
         'options': [
           const OptiBotChoiceOption(label: 'A. +3.00 DS', payload: '+3.00', iconEmoji: '🅰️'),
           const OptiBotChoiceOption(label: 'B. +2.00 DS', payload: '+2.00', iconEmoji: '🅱️'),
@@ -724,14 +855,102 @@ class OptiBotEngine {
         ],
       },
       {
+        'question': 'What is the Spherical Equivalent (SE) of:\n**−6.00 / −3.00 × 180°**?',
+        'answer': '-7.50',
+        'explanation': 'SE = Sphere + (Cylinder ÷ 2) = −6.00 + (−1.50) = −7.50 DS',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. -7.50 DS', payload: '-7.50', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. -6.00 DS', payload: '-6.00', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. -9.00 DS', payload: '-9.00', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. -4.50 DS', payload: '-4.50', iconEmoji: '🅳'),
+        ],
+      },
+      {
         'question': 'According to Prentice’s Rule, decentering a **+4.00 DS** lens temporally (outward) by **5 mm** in the right eye induces what prismatic effect?',
         'answer': '2.00 BO',
-        'explanation': 'Δ = c × F = 0.5 cm × 4.00 D = 2.00Δ. Plus lens decentered out induces Base Out (BO).',
+        'explanation': 'Δ = c × F = 0.5 cm × 4.00 D = 2.00Δ. A plus lens decentered temporally shifts the prism base outward ➔ 2.00Δ Base Out (BO).',
         'options': [
           const OptiBotChoiceOption(label: 'A. 2.00Δ Base Out (BO)', payload: '2.00 BO', iconEmoji: '🅰️'),
           const OptiBotChoiceOption(label: 'B. 2.00Δ Base In (BI)', payload: '2.00 BI', iconEmoji: '🅱️'),
           const OptiBotChoiceOption(label: 'C. 0.20Δ Base Out (BO)', payload: '0.20 BO', iconEmoji: '🅲'),
           const OptiBotChoiceOption(label: 'D. 4.00Δ Base Up (BU)', payload: '4.00 BU', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'According to Prentice’s Rule, decentering a **−5.00 DS** lens temporally (outward) by **4 mm** in the right eye induces what prismatic effect?',
+        'answer': '2.00 BI',
+        'explanation': 'Δ = c × F = 0.4 cm × 5.00 D = 2.00Δ. A minus lens behaves apex-to-apex; moving it outward shifts the base nasal to the pupil ➔ 2.00Δ Base In (BI)!',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. 2.00Δ Base In (BI)', payload: '2.00 BI', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. 2.00Δ Base Out (BO)', payload: '2.00 BO', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. 1.25Δ Base In (BI)', payload: '1.25 BI', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. 2.00Δ Base Down (BD)', payload: '2.00 BD', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'A patient wears **−10.00 DS** spectacles at a 12 mm vertex distance. What contact lens power (BVD = 0 mm) is required?',
+        'answer': '-9.00',
+        'explanation': 'F_cl = F_spec / (1 − d × F_spec) = −10.00 / (1 − 0.012 × (−10.00)) = −10.00 / 1.12 = −8.93 D ➔ rounds to −9.00 DS.',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. -9.00 DS', payload: '-9.00', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. -10.00 DS', payload: '-10.00', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. -11.25 DS', payload: '-11.25', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. -8.00 DS', payload: '-8.00', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'A patient’s keratometry readings are: **42.50 @ 180 / 44.50 @ 90**. What is the corneal astigmatism and classification?',
+        'answer': '2.00 WTR',
+        'explanation': 'ΔK = 44.50 − 42.50 = 2.00 D. Since the vertical meridian (90°) is the steepest, this is With-The-Rule (WTR) astigmatism.',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. 2.00 D With-The-Rule (WTR)', payload: '2.00 WTR', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. 2.00 D Against-The-Rule (ATR)', payload: '2.00 ATR', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. 1.00 D Oblique Astigmatism', payload: '1.00 Oblique', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. Spherical Cornea', payload: 'Spherical', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'Using Javal’s Rule for With-The-Rule corneal astigmatism of **2.00 D**, what is the predicted spectacle cylinder?',
+        'answer': '-2.00',
+        'explanation': 'Javal’s Rule (WTR): Cyl = 1.25 × ΔK − 0.50 D ATR = 1.25(2.00) − 0.50 = 2.50 − 0.50 = −2.00 DC at the flat axis (180°).',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. -2.00 DC × 180°', payload: '-2.00', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. -2.50 DC × 180°', payload: '-2.50', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. -1.50 DC × 90°', payload: '-1.50', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. -3.00 DC × 180°', payload: '-3.00', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'Under ANSI Z80.1 (2020), what is the allowable axis tolerance for a spectacle lens with a cylinder power of **−2.50 DC**?',
+        'answer': '2',
+        'explanation': 'For cylinder powers greater than 1.50 D, ANSI Z80.1 strictly permits an axis tolerance of only ±2°!',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. ±2°', payload: '2', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. ±5°', payload: '5', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. ±7°', payload: '7', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. ±14°', payload: '14', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'Using Hofstetter’s formula, what is the expected amplitude of accommodation for a **40-year-old** patient?',
+        'answer': '6.50',
+        'explanation': 'Expected Amplitude = 18.5 − (0.30 × Age) = 18.5 − (0.30 × 40) = 18.5 − 12.0 = 6.50 D.',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. 6.50 D', payload: '6.50', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. 5.00 D', payload: '5.00', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. 8.00 D', payload: '8.00', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. 3.50 D', payload: '3.50', iconEmoji: '🅳'),
+        ],
+      },
+      {
+        'question': 'In the Duochrome (bichrome) test, the patient reports that the **RED** background letters are clearer and sharper. What does this indicate?',
+        'answer': 'add minus',
+        'explanation': 'RAM-GAP rule: Red Add Minus, Green Add Plus. If Red is clearer, the focal plane lies posterior to the retina, requiring more MINUS power to shift it forward.',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. Add Minus (Patient is under-minused/over-plused)', payload: 'add minus', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. Add Plus (Patient is over-minused)', payload: 'add plus', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. Endpoint reached (Emmetropic focus)', payload: 'endpoint', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. Patient has Red-Green color deficiency', payload: 'color blind', iconEmoji: '🅳'),
         ],
       },
     ];
@@ -869,11 +1088,18 @@ class OptiBotEngine {
       );
 
   static const Map<String, String> _builtInConcepts = {
-    'transposition': 'Converting between plus and minus cylinder notation without changing lens power.',
+    'transposition': 'Converting between plus and minus cylinder notation without changing lens power: (1) ADD Sphere + Cyl, (2) FLIP Cyl sign, (3) ROTATE Axis ±90°.',
+    'the 3 golden rules': 'Rule 1: ADD (Algebraic sum of Sphere and Cylinder), Rule 2: FLIP (Invert cylinder sign), Rule 3: ROTATE (Orthogonal axis rotation by 90°, bounded 1°–180°).',
+    'dual eye transposition': 'Simultaneous OD & OS transposition ensures binocular optical balance, axis symmetry checking, and flags anisometropia (>2.00 D disparity).',
+    'how to read rx': 'Prescription components: OD (Right Eye), OS (Left Eye), SPH (Myopia - / Hyperopia +), CYL (Astigmatism), AXIS (1°–180°), ADD (Reading power), PRISM & BASE (Binocular alignment), PD (Pupillary distance mm).',
     'spherical equivalent': 'SE = Sphere + Cylinder/2. Places the circle of least confusion on the retina.',
     'keratometry': 'Measures anterior corneal curvature (r = 337.5 / K). ΔK = |K2 - K1|. Javal: Cyl = 1.25ΔK - 0.50 ATR.',
     'prentice rule': 'Prentice\'s Rule: Δ = c × F (c in cm, F in D). Unintended decentration induces prism causing asthenopia.',
-    'vertex distance': 'Power compensation when moving lens closer to/farther from eye: F2 = F1 / (1 - d × F1).',
+    'vertex distance': 'Power compensation when moving lens closer to/farther from eye: F2 = F1 / (1 - d × F1). Minus lenses need less minus in contact lenses; plus lenses need more plus.',
+    'hofstetter': 'Hofstetter formulas for amplitude of accommodation: Expected = 18.5 - 0.3*Age; Minimum = 15 - 0.25*Age; Maximum = 25 - 0.4*Age.',
+    'ac/a ratio': 'Accommodative Convergence to Accommodation ratio (normal 4:1). Quantifies convergence prism diopters per diopter of accommodation.',
+    'cct and iop': 'Central corneal thickness (CCT) impacts Goldmann tonometry (GAT). Thin corneas (<520 μm) underestimate IOP; thick corneas (>580 μm) overestimate IOP.',
+    'pinhole acuity': '1.0–1.2mm pinhole blocks peripheral aberrations. Improvement indicates optical/refractive error; lack of improvement indicates amblyopia or ocular pathology.',
   };
 
   static const List<String> _builtInTips = [

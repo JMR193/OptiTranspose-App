@@ -110,6 +110,76 @@
           "feedback": "❌ Incorrect! Plus lenses require more plus in contact lenses; minus lenses require LESS minus in contact lenses!"
         }
       ]
+    },
+    {
+      "id": "tree_presbyopia_ergonomics",
+      "topic": "presbyopia computer add",
+      "title": "Ergonomics: Presbyopic Computer Vision vs Reading Add",
+      "initialPrompt": "💻 **Clinical Scenario**: A 52-year-old accountant is prescribed distance spectacles with a **+2.25 D Near Add** for reading at 40 cm. They complain that while reading printed books is crystal clear, their desktop computer monitor at 67 cm is severely blurred!\n\nWhat optical principle explains why their reading glasses blur at the computer screen?",
+      "options": [
+        {
+          "label": "A. Fixed Focal Plane of Near Add (Over-Plused for 67 cm)",
+          "payload": "Fixed Focal Plane of Near Add",
+          "isCorrect": true,
+          "feedback": "🎉 **Spot on!** A +2.25 D near add provides an optical focal distance of 1 / 2.25 = **44 cm**. When the patient looks at a computer monitor at 67 cm (which requires only 1 / 0.67 = **+1.50 D** of vergence support), the +2.25 D reading glasses place the focal plane 23 cm in front of the monitor, causing myopic blur!",
+          "followUpPrompt": "What is the recommended optical solution for this office worker?",
+          "followUpOptions": [
+            {
+              "label": "Occupational / Office Degressive Lenses (Intermediate + Near)",
+              "payload": "Occupational degressive lenses",
+              "isCorrect": true,
+              "feedback": "🌟 **Clinical Excellence!** Occupational lenses provide intermediate corridor focus (+1.50 D at monitor distance) smoothly progressing into full reading power (+2.25 D at desk level) without visual strain!"
+            },
+            {
+              "label": "Increase Near Add to +3.00 D",
+              "payload": "Increase near add to +3.00 D",
+              "isCorrect": false,
+              "feedback": "❌ Increasing the near add would bring the focal point even closer (33 cm), making the computer at 67 cm even blurrier!"
+            }
+          ]
+        },
+        {
+          "label": "B. Prismatic Jump at Segment Line",
+          "payload": "Prismatic Jump at Segment Line",
+          "isCorrect": false,
+          "feedback": "❌ Prismatic jump causes momentary image displacement when crossing the segment line, not continuous blur across the screen."
+        }
+      ]
+    },
+    {
+      "id": "tree_ansi_axis_rejection",
+      "topic": "ansi axis rejection",
+      "title": "Quality Audit: Spectacle Lab Axis Tolerance Rejection",
+      "initialPrompt": "🔍 **Lab Audit**: An optometrist orders a high-cylinder prescription:\n• **OD**: −1.50 / −3.50 × 180°\n\nThe surfacing lab delivers the completed glasses measuring:\n• **Measured**: −1.50 / −3.50 × 176° (a 4° axis error)\n\nAccording to ANSI Z80.1 (2020) standards, should you accept or reject this spectacle lens?",
+      "options": [
+        {
+          "label": "A. REJECT (Exceeds ANSI ±2° Tolerance)",
+          "payload": "Reject exceeds ansi tolerance",
+          "isCorrect": true,
+          "feedback": "🎉 **Correct!** Under ANSI Z80.1 (2020), cylinder axis tolerance is strictly scaled to cylinder magnitude:\n• Cylinder > 1.50 D: Tolerance is strictly **±2°**!\n\nA 4° axis error in a −3.50 D cylinder induces a residual astigmatic vector of:\n**C_induced = 2 × 3.50 × sin(4°) = 0.49 D** of uncorrected cylinder, causing ghosting, asthenopia, and visual complaints!",
+          "followUpPrompt": "What is the consequence to the patient if this 4° axis error was dispensed?",
+          "followUpOptions": [
+            {
+              "label": "Induced Oblique Astigmatism & Asthenopic Headaches",
+              "payload": "Induced oblique astigmatism and headaches",
+              "isCorrect": true,
+              "feedback": "🌟 **Spot on!** The patient would suffer from uncorrected oblique cylinder blur and severe ciliary strain. Remaking the lens to within ±2° is clinically mandatory."
+            },
+            {
+              "label": "Zero Impact Because Cylinder Power is Exact",
+              "payload": "Zero impact because cylinder power is exact",
+              "isCorrect": false,
+              "feedback": "❌ Highly incorrect! In high astigmatism, axis accuracy is just as critical as dioptric power!"
+            }
+          ]
+        },
+        {
+          "label": "B. ACCEPT (4° is within standard tolerance)",
+          "payload": "Accept 4 degrees is within tolerance",
+          "isCorrect": false,
+          "feedback": "❌ ±4° is only permitted for low cylinder powers (≤0.50 D). For high cylinders (>1.50 D), the tolerance is strictly ±2°!"
+        }
+      ]
     }
   ]
 }

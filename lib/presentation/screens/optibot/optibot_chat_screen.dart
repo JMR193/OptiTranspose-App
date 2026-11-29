@@ -188,6 +188,9 @@ class _OptiBotChatScreenState extends ConsumerState<OptiBotChatScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  _quickLauncherChip('📚 3 Golden Rules', 'explain the 3 golden rules of transposition', isDark),
+                  _quickLauncherChip('📖 How to Read Rx', 'explain how to read an eye prescription', isDark),
+                  _quickLauncherChip('👁️ Dual-Eye OD/OS', 'explain dual eye transposition', isDark),
                   _quickLauncherChip('🎯 Mystery Case', 'start clinical mystery', isDark),
                   _quickLauncherChip('⚡ Test Me', 'test me', isDark),
                   _quickLauncherChip('👁️ K Readings & Javal', 'explain keratometry', isDark),

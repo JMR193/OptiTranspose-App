@@ -615,5 +615,42 @@ void main() {
       expect(clResult.transposed!.sphere, -7.25);
     });
   });
+
+  group('Dual-Eye Transposition & 3 Golden Rules Tests', () {
+    test('Dual-Eye OD and OS simultaneous transposition', () {
+      const od = Prescription(sphere: 2.00, cylinder: -1.50, axis: 85);
+      const os = Prescription(sphere: 1.75, cylinder: -1.00, axis: 95);
+
+      final odResult = TranspositionCalculator.simple(od);
+      final osResult = TranspositionCalculator.simple(os);
+
+      expect(odResult.transposed!.sphere, 0.50);
+      expect(odResult.transposed!.cylinder, 1.50);
+      expect(odResult.transposed!.axis, 175);
+
+      expect(osResult.transposed!.sphere, 0.75);
+      expect(osResult.transposed!.cylinder, 1.00);
+      expect(osResult.transposed!.axis, 5);
+
+      // Spherical Equivalent balance check
+      final odSe = TranspositionCalculator.sphericalEquivalent(od);
+      final osSe = TranspositionCalculator.sphericalEquivalent(os);
+      expect(odSe.scalarResult, 1.25);
+      expect(osSe.scalarResult, 1.25);
+    });
+
+    test('3 Golden Rules validation for simple transposition', () {
+      const rx = Prescription(sphere: 3.50, cylinder: -2.00, axis: 140);
+      final result = TranspositionCalculator.simple(rx);
+
+      // Rule 1: Add algebraically: +3.50 + (-2.00) = +1.50
+      expect(result.transposed!.sphere, 1.50);
+      // Rule 2: Flip cylinder sign: -2.00 -> +2.00
+      expect(result.transposed!.cylinder, 2.00);
+      // Rule 3: Rotate axis: 140 - 90 = 50°
+      expect(result.transposed!.axis, 50);
+      expect(result.steps.length, 3);
+    });
+  });
 }
 
