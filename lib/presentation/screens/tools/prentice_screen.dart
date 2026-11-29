@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/number_parser.dart';
 import '../../../domain/entities/prescription.dart';
@@ -729,6 +730,23 @@ class _PrenticeScreenState extends State<PrenticeScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.primary),
+                label: const Text('Consult OptiBot on Induced Prism', style: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                onPressed: () {
+                  final prompt = 'Explain Prentice\'s rule for ${_isRightEye ? "OD" : "OS"}: Rx ${_result.prescription.formatted} decentered ${_horizontalDecentrationMm >= 0 ? "+" : ""}${_horizontalDecentrationMm.toStringAsFixed(1)}mm H, ${_verticalDecentrationMm >= 0 ? "+" : ""}${_verticalDecentrationMm.toStringAsFixed(1)}mm V. Induced: ${_result.horizontalFormatted}, ${_result.verticalFormatted}. Does it pass ANSI Z80.1?';
+                  context.push('/optibot', extra: {'initialPrompt': prompt});
+                },
+              ),
             ),
           ],
         ),

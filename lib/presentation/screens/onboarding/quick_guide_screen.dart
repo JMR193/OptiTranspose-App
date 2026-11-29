@@ -44,16 +44,16 @@ class _QuickGuideScreenState extends State<QuickGuideScreen> {
     ),
     _GuideCardData(
       stepNumber: '3',
-      title: 'Toric Transposition & Base Curves',
+      title: 'Toric Transposition & Surfacing',
       subtitle: 'How Lenses are Surfaced in the Lab',
       icon: Icons.engineering_outlined,
       prescription: const Prescription(sphere: 3.00, cylinder: -1.00, axis: 90),
       rules: [
-        _RuleItem(icon: Icons.design_services_outlined, title: 'Select Base Curve (BC)', desc: 'Standard ocular tool curve is chosen, usually -6.00 D.'),
-        _RuleItem(icon: Icons.architecture, title: 'Calculate Front Surface (F1)', desc: 'F1 = Sphere - BC: +3.00 - (-6.00) = +9.00 D.'),
-        _RuleItem(icon: Icons.tune, title: 'Calculate Cross Curve', desc: 'Cross Curve = BC + Cylinder: -6.00 + (-1.00) = -7.00 D.'),
+        _RuleItem(icon: Icons.design_services_outlined, title: 'Front Base Curve (F₁)', desc: 'Standard ophthalmic meniscus base curve chosen is +6.00 DS.'),
+        _RuleItem(icon: Icons.architecture, title: 'Ocular Base Curve (F₂ BC)', desc: 'F₂ BC = Sphere − F₁: +3.00 − (+6.00) = −3.00 D at 90°.'),
+        _RuleItem(icon: Icons.tune, title: 'Ocular Cross Curve (F₂ CC)', desc: 'F₂ CC = Ocular BC + Cyl: −3.00 + (−1.00) = −4.00 D at 180°.'),
       ],
-      optiBotTip: 'Ophthalmologists order in +cyl form; modern surfacing labs surface lenses in -cyl form!',
+      optiBotTip: 'Laboratories surface toric curves on the concave back surface using minus-cylinder notation!',
     ),
     _GuideCardData(
       stepNumber: '4',

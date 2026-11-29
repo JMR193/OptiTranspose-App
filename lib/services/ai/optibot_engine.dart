@@ -1,14 +1,22 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import '../../domain/entities/prescription.dart';
+import '../../domain/entities/transposition_result.dart';
+import '../../domain/entities/astigmatism_analysis.dart';
+import '../../domain/entities/keratometry_result.dart';
 
-/// Intent categories recognized by OptiBot
+/// Intent categories recognized by OptiBot's neuro-symbolic engine
 enum OptiBotIntent {
   greeting,
+  prescriptionAnalysis,
+  keratometryAnalysis,
   askExplain,
   askExample,
   askWhyRule,
   requestTest,
   requestHint,
+  startSocraticCase,
+  answerSocraticCase,
   reportConfused,
   reportMistake,
   askClinical,
@@ -32,30 +40,49 @@ enum OptiBotState {
   praising,
   correcting,
   encouragingAfterFail,
-  askingFollowUp,
+  socraticTreeActive,
   clinicalStory,
   reviewingError,
 }
 
-/// A single OptiBot message
+/// Interactive choice chip or deep-link action button attached to a message
+class OptiBotChoiceOption {
+  final String label;
+  final String payload;
+  final String? iconEmoji;
+  final String? routeToOpen; // e.g. '/calculator', '/tools/keratometry'
+
+  const OptiBotChoiceOption({
+    required this.label,
+    required this.payload,
+    this.iconEmoji,
+    this.routeToOpen,
+  });
+}
+
+enum OptiBotAction { showOpticalCross, openLesson, openQuiz, openDailyTask }
+
+/// A single OptiBot message with rich interactive capabilities
 class OptiBotMessage {
   final String text;
   final bool isBot;
   final DateTime timestamp;
-  final OptiBotAction? action; // optional UI action to trigger
+  final OptiBotAction? action;
+  final List<OptiBotChoiceOption>? options;
+  final Prescription? parsedRx;
 
   const OptiBotMessage({
     required this.text,
     required this.isBot,
     required this.timestamp,
     this.action,
+    this.options,
+    this.parsedRx,
   });
 }
 
-enum OptiBotAction { showOpticalCross, openLesson, openQuiz, openDailyTask }
-
-/// The complete pre-coded AI teacher engine
-/// Runs 100% offline in pure Dart — no internet, no API keys, no downloads.
+/// The complete Neuro-Symbolic AI Optometry Teacher Engine.
+/// Runs 100% offline in pure Dart — zero latency, zero remote APIs, zero tracking.
 class OptiBotEngine {
   static final OptiBotEngine instance = OptiBotEngine._();
   OptiBotEngine._();
@@ -63,10 +90,10 @@ class OptiBotEngine {
   // ── State ─────────────────────────────────────────────────────────────────
   OptiBotState _state = OptiBotState.idle;
   final List<OptiBotMessage> _history = [];
-  String _studentName = 'Student';
+  String _studentName = 'Colleague';
   int _difficultyBand = 1;
   String _personality = 'friendly'; // friendly | formal | strict
-  Map<String, int> _errorCounts = {}; // errorCode → count
+  Map<String, int> _errorCounts = {};
 
   // ── Knowledge base (loaded from JSON assets) ──────────────────────────────
   Map<String, dynamic> _conceptsQA = {};
@@ -82,7 +109,12 @@ class OptiBotEngine {
   String? _pendingQuestion;
   String? _pendingAnswer;
   String? _pendingExplanation;
+  List<OptiBotChoiceOption>? _pendingOptions;
   int _hintLevel = 0;
+
+  // Active Socratic Tree State
+  Map<String, dynamic>? _activeTree;
+  int _treeStep = 0; // 0 = initial, 1 = follow-up
 
   /// Initialize engine and load knowledge base from assets
   Future<void> initialize({
@@ -91,7 +123,7 @@ class OptiBotEngine {
     required String personality,
     Map<String, int>? errorCounts,
   }) async {
-    _studentName = studentName;
+    _studentName = studentName.isNotEmpty ? studentName : 'Colleague';
     _difficultyBand = difficultyBand;
     _personality = personality;
     _errorCounts = errorCounts ?? {};
@@ -123,7 +155,6 @@ class OptiBotEngine {
       final treesRaw = await rootBundle.loadString('assets/knowledge/dialogue_trees.json');
       _dialogueTrees = json.decode(treesRaw) as Map<String, dynamic>;
     } catch (e) {
-      // Fallback: use built-in responses if assets not available
       _loadFallbackKnowledge();
     }
   }
@@ -140,39 +171,107 @@ class OptiBotEngine {
   Map<String, dynamic> get commonMistakes => _commonMistakes;
   Map<String, dynamic> get dialogueTrees => _dialogueTrees;
 
+  void updateStudentContext({
+    String? name,
+    int? band,
+    String? personality,
+    Map<String, int>? errorCounts,
+  }) {
+    if (name != null && name.isNotEmpty) _studentName = name;
+    if (band != null) _difficultyBand = band;
+    if (personality != null) _personality = personality;
+    if (errorCounts != null) _errorCounts = errorCounts;
+  }
+
   /// Process a user message and return OptiBot's response(s)
   Future<List<OptiBotMessage>> respond(String userInput) async {
-    final intent = _classify(userInput.toLowerCase().trim());
+    final trimmedInput = userInput.trim();
+    final lowerInput = trimmedInput.toLowerCase();
+
+    // 1. Check if input is a Socratic Case selection
+    if (_state == OptiBotState.socraticTreeActive && _activeTree != null) {
+      final socraticResp = _handleSocraticResponse(trimmedInput);
+      if (socraticResp != null) {
+        _history.addAll(socraticResp);
+        return socraticResp;
+      }
+    }
+
+    // 2. Symbolic Prescription Matcher
+    final detectedRx = _tryParsePrescription(trimmedInput);
+    if (detectedRx != null) {
+      final rxResp = _generateRxAnalysisResponse(detectedRx);
+      _history.add(rxResp);
+      return [rxResp];
+    }
+
+    // 3. Symbolic Keratometry Matcher
+    final detectedK = _tryParseKeratometry(trimmedInput);
+    if (detectedK != null) {
+      final kResp = _generateKeratometryResponse(detectedK);
+      _history.add(kResp);
+      return [kResp];
+    }
+
+    // 4. Intent Classification
+    final intent = _classify(lowerInput);
     final responses = <OptiBotMessage>[];
 
     switch (intent) {
       case OptiBotIntent.greeting:
-        responses.add(_msg(_greetingResponse()));
+        responses.add(_msg(
+          _greetingResponse(),
+          options: const [
+            OptiBotChoiceOption(label: '🔬 Transposition Rules', payload: 'explain transposition', iconEmoji: '🔬'),
+            OptiBotChoiceOption(label: '🎯 Socratic Case Mystery', payload: 'start clinical mystery', iconEmoji: '🎯'),
+            OptiBotChoiceOption(label: '👁️ K Readings & Astigmatism', payload: 'explain keratometry', iconEmoji: '👁️'),
+            OptiBotChoiceOption(label: '⚡ Test My Knowledge', payload: 'test me', iconEmoji: '⚡'),
+          ],
+        ));
         _state = OptiBotState.greeting;
         break;
 
+      case OptiBotIntent.startSocraticCase:
+        final socraticStart = _startRandomSocraticCase();
+        responses.add(socraticStart);
+        break;
+
       case OptiBotIntent.askExplain:
-        final topic = _extractTopic(userInput);
+        final topic = _extractTopic(lowerInput);
         final explanation = _lookupExplanation(topic);
         _state = OptiBotState.explaining;
-        responses.add(_msg(explanation));
-        // Follow-up: ask if they want an example
-        await Future.delayed(const Duration(milliseconds: 600));
-        responses.add(_msg(_followUp('Would you like to see a worked example for this? Just say "show example"!')));
+        responses.add(_msg(
+          explanation,
+          options: [
+            const OptiBotChoiceOption(label: '✏️ Show Worked Example', payload: 'show example', iconEmoji: '✏️'),
+            const OptiBotChoiceOption(label: '🧪 Test Me on This', payload: 'test me', iconEmoji: '🧪'),
+            const OptiBotChoiceOption(label: '📐 Open Calculator', payload: 'open calculator', iconEmoji: '📐', routeToOpen: '/calculator'),
+          ],
+        ));
         break;
 
       case OptiBotIntent.askExample:
-        final topic = _extractTopic(userInput);
+        final topic = _extractTopic(lowerInput);
         final example = _lookupExample(topic);
-        responses.add(_msg(example));
+        responses.add(_msg(
+          example,
+          options: const [
+            OptiBotChoiceOption(label: '🧪 Test Me Now', payload: 'test me', iconEmoji: '🧪'),
+            OptiBotChoiceOption(label: '❓ Why does this rule work?', payload: 'why do we flip sign and rotate 90', iconEmoji: '❓'),
+          ],
+        ));
         _state = OptiBotState.givingExample;
-        await Future.delayed(const Duration(milliseconds: 500));
-        responses.add(_msg(_followUp('Want me to test you on this now? Say "test me" when ready!')));
         break;
 
       case OptiBotIntent.askWhyRule:
-        final why = _lookupWhy(userInput);
-        responses.add(_msg(why));
+        final why = _lookupWhy(lowerInput);
+        responses.add(_msg(
+          why,
+          options: const [
+            OptiBotChoiceOption(label: '⚡ Drill me with a question', payload: 'test me', iconEmoji: '⚡'),
+            OptiBotChoiceOption(label: '🏥 Clinical case story', payload: 'start clinical mystery', iconEmoji: '🏥'),
+          ],
+        ));
         break;
 
       case OptiBotIntent.requestTest:
@@ -180,9 +279,14 @@ class OptiBotEngine {
         _pendingQuestion = q['question'];
         _pendingAnswer = q['answer'];
         _pendingExplanation = q['explanation'];
+        _pendingOptions = q['options'] as List<OptiBotChoiceOption>?;
         _hintLevel = 0;
         _state = OptiBotState.awaitingAnswer;
-        responses.add(_msg('🧪 Test time, $_studentName! Here\'s your question:\n\n${q['question']}\n\nTake your time and type your answer!'));
+
+        responses.add(_msg(
+          '🧪 **Clinical Test Question for $_studentName:**\n\n${q['question']}',
+          options: _pendingOptions,
+        ));
         break;
 
       case OptiBotIntent.requestHint:
@@ -190,43 +294,53 @@ class OptiBotEngine {
           _hintLevel++;
           final hint = _getHint(_hintLevel);
           _state = _hintLevel >= 3 ? OptiBotState.hinting3 : OptiBotState.hinting2;
-          responses.add(_msg(hint));
+          responses.add(_msg(hint, options: _pendingOptions));
         } else {
-          responses.add(_msg(_tip('I\'ll give you hints when you\'re working on a question! Try "test me" first.')));
+          responses.add(_msg(
+            _tip('Hints are unlocked when actively solving a problem! Say "test me" to start a drill.'),
+            options: const [OptiBotChoiceOption(label: 'Start Quiz Now', payload: 'test me', iconEmoji: '⚡')],
+          ));
         }
         break;
 
       case OptiBotIntent.reportConfused:
-        responses.add(_msg(_confusedResponse(userInput)));
+        responses.add(_msg(_confusedResponse(lowerInput)));
         _state = OptiBotState.explaining;
         break;
 
       case OptiBotIntent.reportMistake:
-        final errorAdvice = _errorPatternAdvice();
-        responses.add(_msg(errorAdvice));
+        responses.add(_msg(_errorPatternAdvice()));
         break;
 
       case OptiBotIntent.askClinical:
-        final clinical = _lookupClinical(userInput);
-        responses.add(_msg(clinical));
+        responses.add(_msg(_lookupClinical(lowerInput)));
         break;
 
       case OptiBotIntent.askFormula:
-        final formula = _lookupFormula(userInput);
-        responses.add(_msg(formula));
+        responses.add(_msg(_lookupFormula(lowerInput)));
         break;
 
       case OptiBotIntent.smallTalk:
-        responses.add(_msg(_smallTalkResponse(userInput)));
+        responses.add(_msg(_smallTalkResponse(lowerInput)));
         break;
 
+      case OptiBotIntent.prescriptionAnalysis:
+      case OptiBotIntent.keratometryAnalysis:
+      case OptiBotIntent.answerSocraticCase:
       case OptiBotIntent.unknown:
         if (_state == OptiBotState.awaitingAnswer && _pendingAnswer != null) {
-          // Treat any input as a potential answer
-          final evaluation = _evaluateAnswer(userInput);
+          final evaluation = _evaluateAnswer(trimmedInput);
           responses.addAll(evaluation);
         } else {
-          responses.add(_msg(_unknownResponse(userInput)));
+          responses.add(_msg(
+            _unknownResponse(trimmedInput),
+            options: const [
+              OptiBotChoiceOption(label: '📐 Transpose an Rx', payload: 'explain transposition', iconEmoji: '📐'),
+              OptiBotChoiceOption(label: '🎯 Socratic Case', payload: 'start clinical mystery', iconEmoji: '🎯'),
+              OptiBotChoiceOption(label: '👁️ K Readings Guide', payload: 'explain keratometry', iconEmoji: '👁️'),
+              OptiBotChoiceOption(label: '⚡ Test My Knowledge', payload: 'test me', iconEmoji: '⚡'),
+            ],
+          ));
         }
         break;
     }
@@ -235,47 +349,214 @@ class OptiBotEngine {
     return responses;
   }
 
-  /// Get a proactive message based on student context
-  String getProactiveMessage({int daysSinceLastSession = 0, int streakDays = 0, List<String>? weakAreas}) {
-    if (daysSinceLastSession >= 3) {
-      return '👋 Hey $_studentName! It\'s been a few days. Let\'s get back on track — even 5 minutes of practice makes a difference. Ready for a quick session?';
+  // ── Symbolic Rx and Keratometry Engines ────────────────────────────────────
+
+  /// Tries to parse any spherocylinder or pure sphere input
+  Prescription? _tryParsePrescription(String input) {
+    var clean = input.replaceAll('deg', '').replaceAll('°', '').replaceAll('DS', '').replaceAll('DC', '').replaceAll('ds', '').replaceAll('dc', '').trim();
+    if (clean.toLowerCase().contains('plano')) {
+      clean = clean.toLowerCase().replaceAll('plano', '0.00');
     }
-    if (daysSinceLastSession == 2) {
-      return '⚠️ Your streak is at risk, $_studentName! You missed yesterday. Complete today\'s session to keep it going!';
+
+    // Pattern 1: Sphere / Cylinder x Axis (e.g. +2.00 / -1.50 x 90 or -3.00 -1.00 180)
+    final spherocylRegex = RegExp(
+      r'([+-]?\d+(?:\.\d+)?)\s*(?:/|,|\s)\s*([+-]?\d+(?:\.\d+)?)\s*(?:x|X|×|\*|@|\s)\s*(\d{1,3})',
+    );
+    final match = spherocylRegex.firstMatch(clean);
+    if (match != null) {
+      final s = double.tryParse(match.group(1)!);
+      final c = double.tryParse(match.group(2)!);
+      final a = int.tryParse(match.group(3)!);
+      if (s != null && c != null && a != null && a >= 0 && a <= 180) {
+        return Prescription(sphere: s, cylinder: c, axis: a == 0 ? 180 : a);
+      }
     }
-    if (weakAreas != null && weakAreas.isNotEmpty) {
-      return '🎯 I\'ve noticed you\'re struggling with ${weakAreas.first}. I\'ve prepared a special drill session just for that. Shall we tackle it now?';
+
+    // Pattern 2: Pure Sphere (e.g. +4.50 or -6.25 D)
+    final pureSphereRegex = RegExp(r'^([+-]\d+(?:\.\d+)?)\s*(?:D|d)?$');
+    final sphereMatch = pureSphereRegex.firstMatch(clean);
+    if (sphereMatch != null) {
+      final s = double.tryParse(sphereMatch.group(1)!);
+      if (s != null && s.abs() <= 35.0) {
+        return Prescription(sphere: s, cylinder: 0.0, axis: 180);
+      }
     }
-    if (streakDays > 0 && streakDays % 7 == 0) {
-      return '🔥 $streakDays-day streak! You\'re crushing it, $_studentName! Today\'s session has a special bonus challenge for you.';
-    }
-    return _getDailyTip();
+
+    return null;
   }
 
-  /// Get a daily tip (rotates based on day of year)
-  String getDailyTip() => _getDailyTip();
+  /// Generates a complete clinical breakdown card for any detected prescription
+  OptiBotMessage _generateRxAnalysisResponse(Prescription rx) {
+    final trans = TranspositionCalculator.simple(rx);
+    final se = TranspositionCalculator.sphericalEquivalent(rx);
+    final astig = AstigmatismAnalysis.analyze(rx);
+    final vertex = TranspositionCalculator.vertexDistance(rx, 12.0);
 
-  List<OptiBotMessage> get history => List.unmodifiable(_history);
+    final sb = StringBuffer();
+    sb.writeln('🔎 **Real-Time Prescription Optical Analysis**\n');
+    sb.writeln('• **Input Rx**: `${rx.formatted}`');
+    sb.writeln('• **Transposed Rx**: `${trans.transposed?.formatted ?? rx.formatted}`');
+    sb.writeln('• **Spherical Equivalent (SE)**: `${se.summary}` (Places CLC on retina)');
+    sb.writeln('• **Astigmatism Form**: ${astig.type.title}');
+    sb.writeln('• **Axis Classification**: ${astig.axisType.title}');
+    sb.writeln('• **Interval of Sturm**: ${astig.intervalOfSturmDiopters.toStringAsFixed(2)} D');
+    sb.writeln('• **Vertex Shift (12mm BVD → Cornea)**: `${vertex.summary}`\n');
+    sb.writeln('Choose an action to explore this lens:');
 
-  void updateStudentContext({
-    String? name,
-    int? band,
-    String? personality,
-    Map<String, int>? errorCounts,
-  }) {
-    if (name != null) _studentName = name;
-    if (band != null) _difficultyBand = band;
-    if (personality != null) _personality = personality;
-    if (errorCounts != null) _errorCounts = errorCounts;
+    return OptiBotMessage(
+      text: sb.toString(),
+      isBot: true,
+      timestamp: DateTime.now(),
+      parsedRx: rx,
+      options: const [
+        OptiBotChoiceOption(label: '📐 Open in Transposition Calculator', payload: 'open calculator', iconEmoji: '📐', routeToOpen: '/calculator'),
+        OptiBotChoiceOption(label: '🔬 Audit ANSI Z80.1 Tolerance', payload: 'open ansi checker', iconEmoji: '🔬', routeToOpen: '/tools/ansi'),
+        OptiBotChoiceOption(label: '🔺 Calculate Induced Prism (Prentice)', payload: 'open prentice', iconEmoji: '🔺', routeToOpen: '/tools/prentice'),
+        OptiBotChoiceOption(label: '👁️ Inspect in Optical Cross', payload: 'open optical cross', iconEmoji: '👁️', routeToOpen: '/calculator'),
+      ],
+    );
   }
 
-  // ── Intent Classifier (keyword + pattern matching) ───────────────────────
+  /// Tries to parse Keratometry readings (e.g. "43.00 @ 180 / 44.50 @ 90")
+  SingleEyeKeratometry? _tryParseKeratometry(String input) {
+    final kRegex = RegExp(
+      r'(?:K1[:\s]*)?(\d{2}(?:\.\d+)?)\s*(?:@|x|X|at|\s)\s*(\d{1,3})\s*(?:/|,|and|\s)\s*(?:K2[:\s]*)?(\d{2}(?:\.\d+)?)\s*(?:@|x|X|at|\s)\s*(\d{1,3})',
+    );
+    final match = kRegex.firstMatch(input);
+    if (match != null) {
+      final k1 = double.tryParse(match.group(1)!);
+      final a1 = int.tryParse(match.group(2)!);
+      final k2 = double.tryParse(match.group(3)!);
+      final a2 = int.tryParse(match.group(4)!);
+      if (k1 != null && a1 != null && k2 != null && a2 != null && k1 >= 30 && k1 <= 65 && k2 >= 30 && k2 <= 65) {
+        return SingleEyeKeratometry.calculate(k1D: k1, k1Axis: a1, k2D: k2, k2Axis: a2);
+      }
+    }
+    return null;
+  }
+
+  OptiBotMessage _generateKeratometryResponse(SingleEyeKeratometry k) {
+    final sb = StringBuffer();
+    sb.writeln('🎯 **Keratometry (K) Optical Evaluation**\n');
+    sb.writeln('• **Flat K (K₁)**: `${k.flatK.toStringAsFixed(2)} D @ ${k.flatAxis}°` (Radius: ${k.flatRadiusMm.toStringAsFixed(2)} mm)');
+    sb.writeln('• **Steep K (K₂)**: `${k.steepK.toStringAsFixed(2)} D @ ${k.steepAxis}°` (Radius: ${k.steepRadiusMm.toStringAsFixed(2)} mm)');
+    sb.writeln('• **Corneal Astigmatism (ΔK)**: **${k.deltaK.toStringAsFixed(2)} D**');
+    sb.writeln('• **Astigmatism Class**: ${k.astigmatismType.title}');
+    sb.writeln('• **Orthogonality**: ${k.isOrthogonal ? "✅ Orthogonal (90°)" : "⚠️ Non-Orthogonal (${k.axisSeparation}° - Irregular!)"}');
+    sb.writeln('• **Javal Predicted Spectacle Cyl**: `${k.javalSpectacleCylinder.toStringAsFixed(2)} DC × ${k.javalSpectacleAxis}°`');
+    sb.writeln('• **Recommended CL Base Curve (Fit-on-K)**: ${k.recommendedClBaseCurveMm.toStringAsFixed(1)} mm\n');
+
+    return OptiBotMessage(
+      text: sb.toString(),
+      isBot: true,
+      timestamp: DateTime.now(),
+      options: const [
+        OptiBotChoiceOption(label: '🎯 Launch K Readings Variation Finder', payload: 'open keratometry tool', iconEmoji: '🎯', routeToOpen: '/tools/keratometry'),
+        OptiBotChoiceOption(label: '❓ Explain Javal\'s Rule Optics', payload: 'explain javal rule', iconEmoji: '❓'),
+        OptiBotChoiceOption(label: '⚡ Test My Astigmatism Knowledge', payload: 'test me', iconEmoji: '⚡'),
+      ],
+    );
+  }
+
+  // ── Socratic Decision Tree Engine ─────────────────────────────────────────
+
+  OptiBotMessage _startRandomSocraticCase() {
+    final trees = (_dialogueTrees['trees'] as List<dynamic>?) ?? [];
+    if (trees.isEmpty) {
+      return _msg('Socratic clinical cases are being updated. In the meantime, try asking about transposition, BVD, or Prentice\'s rule!');
+    }
+
+    final randTree = trees[DateTime.now().millisecond % trees.length] as Map<String, dynamic>;
+    _activeTree = randTree;
+    _treeStep = 0;
+    _state = OptiBotState.socraticTreeActive;
+
+    final options = (randTree['options'] as List<dynamic>).map((opt) {
+      return OptiBotChoiceOption(
+        label: opt['label'] as String,
+        payload: opt['payload'] as String,
+        iconEmoji: '🩺',
+      );
+    }).toList();
+
+    return OptiBotMessage(
+      text: '${randTree['title']}\n\n${randTree['initialPrompt']}',
+      isBot: true,
+      timestamp: DateTime.now(),
+      options: options,
+    );
+  }
+
+  List<OptiBotMessage>? _handleSocraticResponse(String userChoice) {
+    if (_activeTree == null) return null;
+
+    final normChoice = userChoice.toLowerCase();
+
+    if (_treeStep == 0) {
+      final options = (_activeTree!['options'] as List<dynamic>);
+      for (final opt in options) {
+        final label = (opt['label'] as String).toLowerCase();
+        final payload = (opt['payload'] as String).toLowerCase();
+        if (normChoice.contains(label) || normChoice.contains(payload) || payload.contains(normChoice)) {
+          final isCorrect = opt['isCorrect'] as bool;
+          final feedback = opt['feedback'] as String;
+
+          if (isCorrect && opt['followUpPrompt'] != null) {
+            _treeStep = 1;
+            final followUpOptions = (opt['followUpOptions'] as List<dynamic>).map((fo) {
+              return OptiBotChoiceOption(
+                label: fo['label'] as String,
+                payload: fo['payload'] as String,
+                iconEmoji: '🌟',
+              );
+            }).toList();
+
+            return [
+              _msg(feedback),
+              _msg(
+                '🤔 **Follow-Up Clinical Question:**\n\n${opt['followUpPrompt']}',
+                options: followUpOptions,
+              ),
+            ];
+          } else {
+            if (isCorrect) _state = OptiBotState.idle;
+            return [_msg(feedback)];
+          }
+        }
+      }
+    } else if (_treeStep == 1) {
+      _state = OptiBotState.idle;
+      _activeTree = null;
+      _treeStep = 0;
+
+      return [
+        _msg(
+          '🎉 **Socratic Case Completed!** Excellent clinical reasoning, $_studentName!\n\nWould you like another case mystery or a quick calculation drill?',
+          options: const [
+            OptiBotChoiceOption(label: '🎯 Another Clinical Mystery', payload: 'start clinical mystery', iconEmoji: '🎯'),
+            OptiBotChoiceOption(label: '⚡ Test My Speed', payload: 'test me', iconEmoji: '⚡'),
+            OptiBotChoiceOption(label: '📐 Launch Calculator', payload: 'open calculator', iconEmoji: '📐', routeToOpen: '/calculator'),
+          ],
+        ),
+      ];
+    }
+
+    return null;
+  }
+
+  // ── Intent Classifier ─────────────────────────────────────────────────────
 
   OptiBotIntent _classify(String input) {
-    if (_matchesAny(input, ['hi', 'hello', 'hey', 'good morning', 'good evening', 'howdy', 'hola'])) {
+    if (_matchesAny(input, ['hi', 'hello', 'hey', 'good morning', 'good evening', 'howdy', 'hola', 'start'])) {
       return OptiBotIntent.greeting;
     }
-    if (_matchesAny(input, ['prentice', 'prism', 'wavefront', 'zernike', 'bvd', 'vertex', 'abbe', 'pantoscopic', 'tilt', 'knapp', 'aniseikonia', 'sturm', 'clc', 'conoid', 'jump', 'bifocal', 'progressive', 'pal', 'minkwitz', 'ridley', 'aphakia', 'best form', 'tscherning', 'wollaston', 'visual acuity', 'logmar', 'snellen', 'etdrs', 'accommodation', 'hofstetter', 'near add', 'presbyopia', 'ac/a', 'aca ratio', 'heterophoria', 'iop', 'cct', 'pachymetry', 'goldmann', 'tonometry'])) {
+    if (_matchesAny(input, ['mystery', 'socratic', 'clinical case', 'case study', 'solve a case', 'patient case'])) {
+      return OptiBotIntent.startSocraticCase;
+    }
+    if (_matchesAny(input, ['keratometry', 'k readings', 'corneal astigmatism', 'javal', 'wtr', 'atr', 'flat k', 'steep k', 'corneal curvature'])) {
+      return OptiBotIntent.askExplain;
+    }
+    if (_matchesAny(input, ['prentice', 'prism', 'wavefront', 'zernike', 'bvd', 'vertex', 'abbe', 'pantoscopic', 'tilt', 'knapp', 'aniseikonia', 'sturm', 'clc', 'conoid', 'jump', 'bifocal', 'progressive', 'pal', 'minkwitz', 'ridley', 'aphakia', 'visual acuity', 'logmar', 'snellen', 'etdrs', 'accommodation', 'hofstetter', 'near add', 'presbyopia', 'ac/a', 'aca ratio', 'heterophoria', 'iop', 'cct', 'pachymetry', 'goldmann', 'tonometry'])) {
       return OptiBotIntent.askExplain;
     }
     if (_matchesAny(input, ['explain', 'what is', 'what are', 'tell me about', 'describe', 'define', 'meaning of'])) {
@@ -299,7 +580,7 @@ class OptiBotEngine {
     if (_matchesAny(input, ['mistake', 'error', 'wrong', 'keep getting', 'always fail', 'keep failing'])) {
       return OptiBotIntent.reportMistake;
     }
-    if (_matchesAny(input, ['patient', 'clinic', 'clinical', 'real world', 'practice', 'dispensing', 'lab'])) {
+    if (_matchesAny(input, ['patient', 'clinic', 'clinical', 'real world', 'dispensing', 'lab'])) {
       return OptiBotIntent.askClinical;
     }
     if (_matchesAny(input, ['formula', 'equation', 'calculation', 'rule', 'steps', 'how to calculate'])) {
@@ -317,34 +598,37 @@ class OptiBotEngine {
   // ── Response Generators ───────────────────────────────────────────────────
 
   String _greetingResponse() {
-    final greetings = [
-      'Welcome to OptiBot Clinical Rounds, $_studentName! 🎓 Ready to master spectacle and toric optics? Ask me about transposition, Prentice\'s rule, BVD, or say "test me" to drill!',
-      'Good day, $_studentName! 👁️ As your clinical optics mentor, I\'m here to clarify any prescription dilemmas. What optical concept shall we explore today?',
-      'Hello colleague $_studentName! 🔬 Eager to sharpen your optometric calculations? Ask me about transposition formulas, historical lenses, or say "test me" for a quiz!',
-    ];
-    return greetings[DateTime.now().second % greetings.length];
+    return 'Welcome to OptiBot Clinical Rounds, $_studentName! 🎓\n\nI am your 100% offline ophthalmic intelligence engine. You can:\n• **Type or paste any prescription** (e.g. `+2.00 / -1.50 x 90`) for instant optical analysis\n• **Enter Keratometry readings** (e.g. `43.00 @ 180 / 44.50 @ 90`) for Javal & WTR/ATR breakdown\n• Ask me about optical principles or tap an option below:';
   }
 
   String _lookupExplanation(String topic) {
-    // Search knowledge base
     for (final entry in _conceptsQA.entries) {
-      if (topic.contains(entry.key.toLowerCase()) ||
-          entry.key.toLowerCase().contains(topic)) {
-        return '📚 **${entry.key}**\n\n${entry.value}';
+      if (topic.contains(entry.key.toLowerCase()) || entry.key.toLowerCase().contains(topic)) {
+        return '📚 **${entry.key.toUpperCase()}**\n\n${entry.value}';
       }
     }
-    // Built-in fallback explanations
     return _builtInExplain(topic);
   }
 
   String _builtInExplain(String topic) {
+    if (topic.contains('keratometry') || topic.contains('javal') || topic.contains('corneal astigmatism')) {
+      return '🎯 **Keratometry (K Readings) & Javal\'s Rule:**\n\n'
+          'Keratometry measures anterior corneal curvature using standard index **n = 1.3375**:\n'
+          '• **r (mm) = 337.5 / K (D)**\n'
+          '• **Corneal Astigmatism (ΔK) = |K₂ − K₁|**\n\n'
+          '**Orientation Classification:**\n'
+          '• **With-The-Rule (WTR)**: Steepest meridian is vertical (60°–120°).\n'
+          '• **Against-The-Rule (ATR)**: Steepest meridian is horizontal (150°–180° or 1°–30°).\n\n'
+          '**Javal’s Rule for Spectacle Cylinder:**\n'
+          'Spectacle Cyl = 1.25 × ΔK − 0.50 D ATR (accounting for the crystalline lens\'s physiological −0.50 DC × 90° internal astigmatism)!';
+    }
     if (topic.contains('prentice') || topic.contains('prism')) {
       return '📐 **Prentice\'s Rule:**\n\n'
           '**Δ = c × F**\n\n'
           'Where **c** is decentration in centimetres (cm = mm / 10), and **F** is dioptric power.\n\n'
-          '• **Plus Lens:** behaves base-to-base; decentering shifts the optical base **toward** the direction of decentration.\n'
-          '• **Minus Lens:** behaves apex-to-apex; decentering shifts the optical base **opposite** to the direction of decentration.\n\n'
-          'Decentering a lens away from the patient\'s pupillary center induces unwanted prism, causing asthenopia, spatial distortion, or diplopia!';
+          '• **Plus Lens:** base-to-base; decentering shifts the optical base **toward** the direction of decentration (Decentered Out → Base Out).\n'
+          '• **Minus Lens:** apex-to-apex; decentering shifts the optical base **opposite** to the direction of decentration (Decentered Out → Base In).\n\n'
+          'Decentering away from the pupillary center induces unwanted prism, causing asthenopia, spatial distortion, or diplopia!';
     }
     if (topic.contains('vertex') || topic.contains('bvd')) {
       return '📏 **Back Vertex Distance (BVD):**\n\n'
@@ -354,179 +638,140 @@ class OptiBotEngine {
           '• **Plus lenses:** lose effective plus power as they move closer to the cornea. Therefore, contact lenses require **MORE plus** than spectacles.\n\n'
           'Clinically significant for all prescriptions exceeding ±4.00 D!';
     }
-    if (topic.contains('tilt') || topic.contains('pantoscopic') || topic.contains('martin')) {
-      return '📐 **Pantoscopic Tilt & Martin\'s Formula:**\n\n'
-          'Spectacle frames feature 8°–12° of pantoscopic tilt so the optical axis passes through the eye\'s center of rotation.\n\n'
-          'When a lens is tilted by angle α:\n'
-          '• **Induced Sphere:** ΔFs = F × [sin²(α) / (2n)]\n'
-          '• **Induced Cylinder:** Fcyl = F × tan²(α) with cylinder axis parallel to the tilt axis (180°).\n\n'
-          'Digital free-form surfacing calculates individualized compensations for tilt and wrap angle!';
-    }
-    if (topic.contains('wavefront') || topic.contains('zernike') || topic.contains('aberration')) {
-      return '🌌 **Wavefront Optics & Zernike Polynomials:**\n\n'
-          'Wavefront aberrometry maps optical path differences (OPD) using orthogonal Zernike polynomials:\n'
-          '• **Lower-Order Aberrations (LOAs):** 2nd radial order — Defocus (Z_2^0) and Astigmatism (Z_2^±2). These are 100% correctable by standard spectacle spherocylinders.\n'
-          '• **Higher-Order Aberrations (HOAs):** 3rd order Coma (Z_3^±1) & Trefoil (Z_3^±3), 4th order Spherical Aberration (Z_4^0). These cause halo, glare, and starbursts and cannot be corrected by standard spectacles!';
-    }
     if (topic.contains('transposition') || topic.contains('transpose')) {
-      return '📚 **Transposition** is the process of converting a spectacle prescription between **plus cylinder** and **minus cylinder** notation without changing the actual optical power of the lens.\n\n'
-          'The three steps are:\n'
+      return '📚 **Transposition** is the process of converting a spectacle prescription between **plus cylinder** and **minus cylinder** notation without changing optical power:\n\n'
           '1️⃣ **New Sphere** = Original Sphere + Original Cylinder (algebraic sum)\n'
           '2️⃣ **New Cylinder** = Flip the sign (+ → −, or − → +)\n'
           '3️⃣ **New Axis** = Rotate by 90° (add 90° if ≤90°, subtract 90° if >90°)\n\n'
-          'Would you like a worked example?';
+          'Try typing a prescription like `+3.00 / +1.50 x 75` to see the live breakdown!';
     }
-    if (topic.contains('axis')) {
-      return '📐 **The Axis** tells us the **orientation** of the cylindrical component of a lens — it\'s measured in degrees from 1° to 180°.\n\n'
-          'In transposition, the axis always rotates by **exactly 90°**. This is because the two principal meridians of a spherocylindrical lens are always perpendicular to each other.\n\n'
-          '📌 Rule: If axis ≤ 90°, add 90°. If axis > 90°, subtract 90°. The result must always stay between 1° and 180°.';
-    }
-    if (topic.contains('spherical equivalent') || topic.contains('se')) {
-      return '📊 **Spherical Equivalent (SE)** = Sphere + (Cylinder ÷ 2)\n\n'
-          'It represents the overall power of the lens as a single sphere value — placing the circle of least confusion on the retina.\n\n'
-          '**Example:** +2.00 / −1.50 × 90\n'
-          'SE = +2.00 + (−1.50 / 2) = +2.00 − 0.75 = **+1.25 DS**\n\n'
-          'The axis is discarded — SE has no direction component.';
-    }
-    if (topic.contains('toric')) {
-      return '🔩 **Toric Transposition** is used in **lens manufacturing** to describe the actual surface curves of a lens blank.\n\n'
-          'Starting from the minus cylinder form:\n'
-          '• **Base curve** = Sphere power (power at the sphere meridian)\n'
-          '• **Cross curve** = Sphere + Cylinder (power at the cylinder meridian)\n'
-          '• The two meridians are always 90° apart.\n\n'
-          'This is critical when ordering from an ophthalmic lab.';
-    }
-    if (topic.contains('cylinder') || topic.contains('cyl')) {
-      return '🔵 The **Cylinder** component corrects astigmatism — it adds power in only one meridian.\n\n'
-          '• **Plus cylinder** notation: used by ophthalmologists\n'
-          '• **Minus cylinder** notation: used by optometrists and optical labs\n\n'
-          'In transposition, we simply **flip the sign** — the magnitude stays the same.\n'
-          'e.g. +2.00 becomes −2.00, and −1.50 becomes +1.50.';
-    }
-    if (topic.contains('visual acuity') || topic.contains('logmar') || topic.contains('snellen') || topic.contains('etdrs')) {
-      return '👁️ **Visual Acuity & Scientific Conventions:**\n\n'
-          '• **logMAR = −log₁₀(Decimal Acuity)**: The gold standard in ophthalmic clinical research. Each line represents 0.1 logMAR (5 letters on an ETDRS chart).\n'
-          '• **ETDRS Score**: Score = 85 − (50 × logMAR). 20/20 corresponds to exactly 85 letters (0.00 logMAR).\n'
-          '• **Low Vision Equivalents (Schulze-Bonsel / Moussa conventions)**:\n'
-          '  - Counting Fingers (CF): 1.98 logMAR (20/1900)\n'
-          '  - Hand Motion (HM): 2.28 logMAR (20/3800)\n'
-          '  - Light Perception (LP): 2.70 logMAR\n'
-          '  - No Light Perception (NLP): 3.00 logMAR\n\n'
-          'Use the **Visual Acuity Converter** tool in the Clinical Tools hub to convert between all 4 scales!';
-    }
-    if (topic.contains('accommodation') || topic.contains('hofstetter') || topic.contains('near add') || topic.contains('presbyopia')) {
-      return '📖 **Accommodative Amplitude & Hofstetter Formulas (1950):**\n\n'
-          '• **Minimum Amplitude** = 15 − (0.25 × Age)\n'
-          '• **Expected Amplitude** = 18.5 − (0.30 × Age)\n'
-          '• **Maximum Amplitude** = 25 − (0.40 × Age)\n\n'
-          '**Half-Amplitude in Reserve Rule (Sheard):**\n'
-          'Patients experience severe eyestrain and asthenopia if they exert more than 50% of their total amplitude for sustained near tasks.\n'
-          '**Prescribed Near Add = Demand − (Amplitude / 2)** (rounded to standard +0.25 D steps).\n\n'
-          'Check the **Accommodation & Add** clinical tool to test push-up amplitude values!';
-    }
-    if (topic.contains('ac/a') || topic.contains('aca') || topic.contains('heterophoria') || topic.contains('convergence')) {
-      return '🎯 **AC/A Ratio (Accommodative Convergence / Accommodation):**\n\n'
-          'Quantifies the prism diopters (Δ) of convergence induced by each 1.00 D of accommodation exerted.\n\n'
-          '• **Gradient AC/A** = (Phoria_Lens − Phoria_Baseline) / Power_Lens (typically measured with +1.00 D or −1.00 D lenses at 40cm).\n'
-          '• **Calculated AC/A** = IPD(cm) + [Distance(m) × (Near Phoria − Dist Phoria)]. (Exo = −, Eso = +).\n'
-          '• **Normal Range:** 4:1 to 6:1 Δ/D.\n'
-          '• **High AC/A (>6:1):** Convergence Excess (esophoria worse at near) or Divergence Excess.\n'
-          '• **Low AC/A (<3:1):** Convergence Insufficiency (exophoria worse at near) — responds excellently to orthoptic vision therapy!';
-    }
-    if (topic.contains('iop') || topic.contains('cct') || topic.contains('pachymetry') || topic.contains('goldmann') || topic.contains('tonometry')) {
-      return '🩺 **Corneal Pachymetry & IOP Tonometry Correction:**\n\n'
-          'Goldmann Applanation Tonometry (GAT) is calibrated for an assumed central corneal thickness (CCT) of **520–545 μm**.\n\n'
-          '• **Thin Cornea (<520 μm):** Underestimates true intraocular pressure! True IOP is HIGHER than measured, placing the patient at unrecognised risk for glaucoma progression.\n'
-          '• **Thick Cornea (>560 μm):** Overestimates true IOP! The rigid cornea resists applanation, falsely elevating measured IOP (OHTS trial finding).\n\n'
-          'Validated formulas:\n'
-          '• **Ehlers Formula:** Correction = (545 − CCT) / 20 mmHg\n'
-          '• **Dresdner Formula:** Correction = (550 − CCT) × 0.04 mmHg\n'
-          '• **Kohlhaas Formula:** Adjusts for both corneal curvature (keratometry) and CCT!';
-    }
-    return '🤔 That\'s an intriguing optical inquiry! Try asking about: **transposition, axis, cylinder, spherical equivalent, toric surfacing, Prentice\'s rule, vertex distance, pantoscopic tilt, wavefront optics, visual acuity, accommodation, AC/A ratio, or corneal pachymetry & IOP**, or say "test me" to practice!';
+    return '🤔 That\'s an intriguing optical inquiry! Try asking about: **transposition, keratometry, Javal\'s rule, axis, cylinder, spherical equivalent, toric surfacing, Prentice\'s rule, vertex distance, visual acuity, or AC/A ratio**, or tap an option below:';
   }
 
   String _lookupExample(String topic) {
-    final examples = _workedExamples;
-    for (final entry in examples.entries) {
-      if (topic.contains(entry.key.toLowerCase())) {
-        return '✏️ **Worked Example: ${entry.key}**\n\n${entry.value}';
-      }
+    if (_workedExamples.isNotEmpty && _workedExamples.containsKey(topic)) {
+      return _workedExamples[topic] as String;
     }
-    return _builtInExample(topic);
-  }
-
-  String _builtInExample(String topic) {
-    return '✏️ **Example: Simple Transposition**\n\n'
-        'Original Rx: **+3.50 / +2.00 × 140°**\n\n'
-        '**Step 1 — New Sphere:**\n'
-        '+3.50 + (+2.00) = **+5.50 D**\n\n'
-        '**Step 2 — New Cylinder:**\n'
-        'Flip sign: +2.00 → **−2.00 D**\n\n'
-        '**Step 3 — New Axis:**\n'
-        '140° > 90°, so subtract 90°: 140° − 90° = **50°**\n\n'
-        '✅ **Result: +5.50 / −2.00 × 50°**\n\n'
-        'Try transposing this yourself in the Calculator tab, then come back and say "test me"!';
+    return '✏️ **Worked Clinical Example: Transposition & SE**\n\n'
+        '**Original Rx**: `+2.50 / −1.50 × 80°`\n\n'
+        '1️⃣ **Step 1 (New Sphere)**: +2.50 + (−1.50) = **+1.00 DS**\n'
+        '2️⃣ **Step 2 (New Cylinder)**: Flip sign −1.50 → **+1.50 DC**\n'
+        '3️⃣ **Step 3 (New Axis)**: 80° ≤ 90° ➔ 80° + 90° = **170°**\n\n'
+        '**Transposed Rx**: `+1.00 / +1.50 × 170°`\n'
+        '**Spherical Equivalent**: +2.50 + (−1.50 ÷ 2) = **+1.75 DS**';
   }
 
   String _lookupWhy(String input) {
-    if (input.contains('axis') && (input.contains('90') || input.contains('rotate'))) {
-      return '🧠 **Why do we rotate the axis by 90°?**\n\n'
-          'A spherocylindrical lens has **two principal meridians** that are always perpendicular — at 90° to each other. One meridian has the sphere power, the other has the sphere + cylinder power.\n\n'
-          'When we change from plus to minus cylinder (or vice versa), we\'re essentially **swapping which meridian is the reference**. Since they\'re 90° apart, the axis must shift by exactly 90°.\n\n'
-          '🔬 Visualise it: draw an optical cross! The two arms are always perpendicular. Transposing just changes which arm you call "sphere" and which you call "sphere + cylinder".';
-    }
-    if (input.contains('why') && (input.contains('flip') || input.contains('sign'))) {
-      return '💡 **Why do we flip the cylinder sign?**\n\n'
-          'The plus and minus cylinder forms are **two equivalent ways to write the same lens power**. The actual optical power in both meridians stays identical.\n\n'
-          'The sign flip ensures the **same total power** is maintained when you shift the reference meridian. Mathematically:\n'
-          'If original = S / C × θ, then transposed = (S+C) / −C × (θ±90°)\n'
-          'Both produce the same correction at the eye.';
-    }
-    if (input.contains('vertex') || input.contains('bvd') || input.contains('distance')) {
-      return '📏 **Why does power change with Vertex Distance?**\n\n'
-          'Light rays diverging from a minus lens must travel across the vertex space to reach the cornea. As a minus lens moves closer to the eye (e.g. from glasses to contact lenses), the diverging rays have less distance to spread out, effectively concentrating minus divergence into the eye. Hence, effective minus power increases, requiring **less minus** in contact lenses!\n\n'
-          'Conversely, converging rays from a plus lens have less distance to converge, losing effective plus power at the cornea. Hence, contact lenses require **more plus** than spectacles!';
-    }
-    if (input.contains('prentice') || input.contains('prism') || input.contains('decentr')) {
-      return '📐 **Why does decentration induce prism? (Prentice\'s Principle)**\n\n'
-          'A spherical lens is geometrically equivalent to countless microscopic prisms joined together: plus lenses are joined base-to-base at the optical center, while minus lenses are joined apex-to-apex.\n\n'
-          'When a patient looks away from the optical center by distance c, their line of sight passes through the prism-like flanks of the lens, bending light by Δ = c × F toward the prism base!';
-    }
-    if (input.contains('se') || input.contains('spherical equivalent') || input.contains('circle of least confusion')) {
-      return '🎯 **Why does Spherical Equivalent equal Sphere + Cyl/2?**\n\n'
-          'In astigmatic refraction, light forms the **Conoid of Sturm**, featuring two perpendicular focal lines separated by the Interval of Sturm.\n\n'
-          'The **Circle of Least Confusion (CLC)** is the unique circular cross-section where the blurred horizontal and vertical rays have equal diameter, yielding the sharpest compromised image. Optically, the CLC lies exactly at the dioptric midpoint of the two focal lines: F_clc = F_sph + (F_cyl / 2)!';
-    }
-    return '🤔 Great question! The rules of transposition are rooted in how cylindrical lenses work. The key insight is that **plus and minus cylinder forms are optically identical** — they just use different reference meridians. Ask me specifically about the **axis rule**, **cylinder sign flip**, **vertex distance shift**, **Prentice decentration**, or **Spherical Equivalent** for detailed optical breakdowns!';
+    return '💡 **Why do we flip the cylinder sign and rotate 90°?**\n\n'
+        'The plus and minus cylinder forms are **two equivalent mathematical notations for the exact same physical lens**. The optical power in both principal orthogonal meridians remains identical.\n\n'
+        'When you flip the cylinder sign, you shift your reference baseline from one principal meridian to the orthogonal meridian 90° away. Both forms create the exact same Conoid of Sturm at the retina!';
   }
+
+  String _extractTopic(String input) {
+    final lower = input.toLowerCase();
+    for (final key in [
+      'keratometry',
+      'corneal astigmatism',
+      'javal',
+      'transposition',
+      'spherical equivalent',
+      'prentice',
+      'vertex',
+      'bvd',
+      'sturm',
+      'conoid',
+      'axis',
+      'cylinder',
+      'sphere',
+      'ac/a',
+      'accommodation',
+      'visual acuity',
+      'logmar',
+      'snellen',
+      'cct',
+      'iop',
+      'pachymetry',
+    ]) {
+      if (lower.contains(key)) return key;
+    }
+    return input;
+  }
+
+  String _tip(String msg) => '💡 **Clinical Tip**: $msg';
 
   Map<String, dynamic> _generateTestQuestion() {
     final questions = [
       {
-        'question': 'Transpose this prescription: **+2.00 / +1.50 × 75°**\n(Convert to minus cylinder form)\n\nEnter your answer as: Sphere / Cylinder × Axis',
-        'answer': '+3.50 / -1.50 × 165',
-        'explanation': 'Step 1: +2.00 + (+1.50) = +3.50 DS\nStep 2: +1.50 → −1.50 DC\nStep 3: 75° ≤ 90°, so 75° + 90° = 165°\nResult: +3.50 / −1.50 × 165°'
+        'question': 'Transpose this ophthalmologist prescription to minus cylinder:\n**+2.00 / +1.50 × 75°**',
+        'answer': '+3.50 / -1.50 x 165',
+        'explanation': 'Step 1: +2.00 + (+1.50) = +3.50 DS\nStep 2: Flip sign: −1.50 DC\nStep 3: 75° + 90° = 165°\nResult: +3.50 / −1.50 × 165°',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. +3.50 / -1.50 × 165°', payload: '+3.50 / -1.50 x 165', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. +2.00 / -1.50 × 165°', payload: '+2.00 / -1.50 x 165', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. +3.50 / +1.50 × 75°', payload: '+3.50 / +1.50 x 75', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. +0.50 / -1.50 × 165°', payload: '+0.50 / -1.50 x 165', iconEmoji: '🅳'),
+        ],
       },
       {
-        'question': 'Transpose this prescription: **−1.50 / −2.00 × 120°**\n(Convert to plus cylinder form)',
-        'answer': '-3.50 / +2.00 × 30',
-        'explanation': 'Step 1: −1.50 + (−2.00) = −3.50 DS\nStep 2: −2.00 → +2.00 DC\nStep 3: 120° > 90°, so 120° − 90° = 30°\nResult: −3.50 / +2.00 × 30°'
-      },
-      {
-        'question': 'What is the Spherical Equivalent of: **+4.00 / −2.00 × 90°**?',
+        'question': 'What is the Spherical Equivalent of:\n**+4.00 / −2.00 × 90°**?',
         'answer': '+3.00',
-        'explanation': 'SE = Sphere + (Cylinder ÷ 2)\nSE = +4.00 + (−2.00 ÷ 2)\nSE = +4.00 + (−1.00)\nSE = +3.00 DS'
+        'explanation': 'SE = Sphere + (Cylinder ÷ 2) = +4.00 + (−1.00) = +3.00 DS',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. +3.00 DS', payload: '+3.00', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. +2.00 DS', payload: '+2.00', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. +3.50 DS', payload: '+3.50', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. +5.00 DS', payload: '+5.00', iconEmoji: '🅳'),
+        ],
       },
       {
-        'question': 'Transpose: **plano / −3.00 × 45°**\n(Note: "plano" means 0.00 sphere)',
-        'answer': '-3.00 / +3.00 × 135',
-        'explanation': 'Step 1: 0.00 + (−3.00) = −3.00 DS\nStep 2: −3.00 → +3.00 DC\nStep 3: 45° ≤ 90°, so 45° + 90° = 135°\nResult: −3.00 / +3.00 × 135°'
+        'question': 'According to Prentice’s Rule, decentering a **+4.00 DS** lens temporally (outward) by **5 mm** in the right eye induces what prismatic effect?',
+        'answer': '2.00 BO',
+        'explanation': 'Δ = c × F = 0.5 cm × 4.00 D = 2.00Δ. Plus lens decentered out induces Base Out (BO).',
+        'options': [
+          const OptiBotChoiceOption(label: 'A. 2.00Δ Base Out (BO)', payload: '2.00 BO', iconEmoji: '🅰️'),
+          const OptiBotChoiceOption(label: 'B. 2.00Δ Base In (BI)', payload: '2.00 BI', iconEmoji: '🅱️'),
+          const OptiBotChoiceOption(label: 'C. 0.20Δ Base Out (BO)', payload: '0.20 BO', iconEmoji: '🅲'),
+          const OptiBotChoiceOption(label: 'D. 4.00Δ Base Up (BU)', payload: '4.00 BU', iconEmoji: '🅳'),
+        ],
       },
     ];
 
-    final q = questions[DateTime.now().millisecondsSinceEpoch % questions.length];
-    return q;
+    return questions[DateTime.now().millisecond % questions.length];
+  }
+
+  List<OptiBotMessage> _evaluateAnswer(String input) {
+    if (_pendingAnswer == null) return [_msg(_unknownResponse(input))];
+
+    final normUser = _cleanRxForComparison(input);
+    final normAns = _cleanRxForComparison(_pendingAnswer!);
+
+    final isCorrect = normUser.contains(normAns) || normAns.contains(normUser);
+
+    _state = OptiBotState.idle;
+    _pendingAnswer = null;
+    _pendingOptions = null;
+
+    if (isCorrect) {
+      return [
+        _msg(
+          '🎉 **CORRECT! Outstanding work, $_studentName!** 🌟\n\n$_pendingExplanation',
+          options: const [
+            OptiBotChoiceOption(label: '⚡ Next Question', payload: 'test me', iconEmoji: '⚡'),
+            OptiBotChoiceOption(label: '🎯 Socratic Mystery Case', payload: 'start clinical mystery', iconEmoji: '🎯'),
+          ],
+        ),
+      ];
+    } else {
+      return [
+        _msg(
+          '🤔 **Not quite right, $_studentName.**\n\nHere is the step-by-step clinical solution:\n$_pendingExplanation',
+          options: const [
+            OptiBotChoiceOption(label: '🔄 Try Another Question', payload: 'test me', iconEmoji: '🔄'),
+            OptiBotChoiceOption(label: '📚 Review Rules', payload: 'explain transposition', iconEmoji: '📚'),
+          ],
+        ),
+      ];
+    }
   }
 
   static String _cleanRxForComparison(String text) {
@@ -540,206 +785,102 @@ class OptiBotEngine {
         .replaceAll('deg', '')
         .replaceAll('°', '')
         .replaceAll('ds', '')
-        .replaceAll('dc', '');
-  }
-
-  List<OptiBotMessage> _evaluateAnswer(String input) {
-    if (_pendingAnswer == null) return [_msg(_unknownResponse(input))];
-
-    final normUser = _cleanRxForComparison(input);
-    final normAns = _cleanRxForComparison(_pendingAnswer!);
-
-    // Exact match or user input contains the complete expected answer string
-    final isCorrect = (normUser == normAns) || (normAns.length > 2 && normUser.contains(normAns));
-
-    final results = <OptiBotMessage>[];
-
-    if (isCorrect) {
-      _state = OptiBotState.praising;
-      results.add(_msg('✅ **Excellent work, $_studentName!** That\'s correct!\n\n${_pendingExplanation ?? ''}'));
-      results.add(_msg(_praiseFollowUp()));
-    } else {
-      _state = OptiBotState.correcting;
-      results.add(_msg('❌ Not quite. Let me walk you through it:\n\n${_pendingExplanation ?? ''}'));
-      results.add(_msg('💪 Don\'t worry — making mistakes is how we learn. The explanation above shows exactly where to adjust. Want to try another similar question? Say "test me"!'));
-    }
-
-    _pendingQuestion = null;
-    _pendingAnswer = null;
-    _pendingExplanation = null;
-    _hintLevel = 0;
-    _state = OptiBotState.idle;
-
-    return results;
+        .replaceAll('dc', '')
+        .replaceAll('baseout', 'bo')
+        .replaceAll('basein', 'bi')
+        .replaceAll('baseup', 'bu')
+        .replaceAll('basedown', 'bd')
+        .replaceAll('delta', '');
   }
 
   String _getHint(int level) {
-    switch (level) {
-      case 1:
-        return '💡 **Hint 1:** Think about the three steps of transposition. Which step are you on? Start with Step 1: what do you get when you algebraically add the sphere and cylinder?';
-      case 2:
-        return '💡 **Hint 2:** Remember — the sphere and cylinder are added algebraically (keeping signs). Then the cylinder sign is flipped. And finally the axis rotates by 90°. Work through each step one at a time.';
-      case 3:
-        return '💡 **Hint 3 (Final):** Here\'s the approach:\n1. New Sphere = Sphere + Cylinder\n2. New Cylinder = −(Original Cylinder)\n3. New Axis = Axis ± 90° (add if ≤90°, subtract if >90°)\n\nTry applying these now!';
-      default:
-        return '💡 I\'ve given you all the hints I can! Look at the step-by-step guide in the Learn tab for a visual walkthrough.';
-    }
+    if (level == 1) return '💡 **Hint 1**: New Sphere = Original Sphere + Cylinder algebraically. Pay close attention to positive and negative signs!';
+    if (level == 2) return '💡 **Hint 2**: Remember the 90° axis rule: if axis ≤ 90°, ADD 90°. If axis > 90°, SUBTRACT 90°. Valid axis must be between 1° and 180°.';
+    return '💡 **Hint 3**: The cylinder magnitude NEVER changes — only its sign flips from + to − (or − to +)!';
   }
 
   String _confusedResponse(String input) {
-    return '😊 That\'s completely okay — transposition can feel tricky at first! Let me simplify it.\n\n'
-        '🎯 **The Golden Rule:** Plus and minus cylinder forms are just two ways to write the same lens. We\'re not changing the power — just the notation.\n\n'
-        '📝 **The 3 Steps (remember them as: ADD, FLIP, ROTATE):**\n'
-        '1. **ADD** the sphere and cylinder algebraically → new sphere\n'
-        '2. **FLIP** the cylinder sign → new cylinder\n'
-        '3. **ROTATE** the axis by 90° → new axis\n\n'
-        'Which step specifically is confusing you? I can dig deeper into any one of them!';
+    return '🤝 Don\'t worry at all, $_studentName! Transposition and optical calculations feel daunting at first, but they follow strict mathematical rules:\n\n'
+        '1. **ADD**: Sphere + Cylinder = New Sphere\n'
+        '2. **FLIP**: Invert the cylinder sign (+ becomes −, or − becomes +)\n'
+        '3. **ROTATE**: Rotate the axis by 90° (±90°)\n\n'
+        'Would you like a worked example or a Socratic mystery to practice?';
   }
 
   String _errorPatternAdvice() {
-    final sorted = _errorCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    if (sorted.isEmpty) {
-      return '📊 I haven\'t tracked any specific errors yet. Complete a few quizzes and I\'ll analyse your patterns!';
+    if (_errorCounts.isNotEmpty) {
+      final topError = _errorCounts.entries.first.key;
+      return '🔍 **Your Identified Error Pattern**: $topError\n\n'
+          'Remember to double-check algebraic signs and axis boundary rules (1°–180°).';
     }
-
-    final topError = sorted.first.key;
-    final count = sorted.first.value;
-
-    final advice = {
-      'E001': '⚠️ You\'ve made **sphere addition errors** $count times. The most common mistake is forgetting to include the sign. Remember: +2.00 + (−1.50) = +0.50, NOT +3.50!',
-      'E002': '⚠️ You\'ve **forgotten to flip the cylinder sign** $count times. Trick: if you started with +cyl, your answer must have −cyl. Use this as a quick check!',
-      'E003': '⚠️ You\'ve had **axis overflow errors** $count times. Remember: if axis ≤ 90, ADD 90. If axis > 90, SUBTRACT 90. The result must always be 1–180°!',
-      'E004': '⚠️ You\'re sometimes **going below 1° for the axis** $count times. If subtracting 90 gives 0 or negative, add 180 to correct it.',
-    };
-
-    return advice[topError] ??
-        '📊 Your most frequent error type is "$topError" ($count times). Let\'s drill specifically on this in your next session!';
+    return '🔍 **Most Frequent Student Pitfalls:**\n\n'
+        '1. **Axis Overflow**: Adding 90° to 120° giving 210° (Must subtract 90° to get 30°!).\n'
+        '2. **Algebraic Sign Drop**: Forgetting that adding a negative cylinder reduces sphere power.\n'
+        '3. **Prentice Direction Swap**: Decentering a plus lens temporally induces Base Out, not Base In!\n\n'
+        'Keep practicing — your clinical intuition will solidify!';
   }
 
   String _lookupClinical(String input) {
-    for (final entry in _clinicalContext.entries) {
-      if (input.contains(entry.key.toLowerCase())) {
-        return '🏥 **Clinical Insight: ${entry.key}**\n\n${entry.value}';
-      }
+    if (_clinicalContext.isNotEmpty && _clinicalContext.containsKey(input)) {
+      return _clinicalContext[input] as String;
     }
-    return '🏥 **Clinical Relevance of Transposition:**\n\n'
-        '• Ophthalmologists typically write in **plus cylinder** notation\n'
-        '• Optometrists and optical labs use **minus cylinder** notation\n'
-        '• Getting it wrong means the patient receives an **incorrect lens**\n'
-        '• Per ANSI Z80.1, axis tolerance can be as tight as ±2° for high cylinders\n'
-        '• Even a 5° axis error can cause the patient to experience **headaches, visual distortion, or prismatic effect**\n\n'
-        'This is why accuracy matters — it directly affects patient outcomes! 👁️';
+    return '🏥 **Clinical Value of Optical Transposition:**\n\n'
+        '• **Ophthalmologists** write in plus cylinder because phoropters and trial lens sets were historically manufactured with plus cylinders.\n'
+        '• **Optometrists and Surfacing Labs** surface lenses in minus cylinder form because meniscus back-surface toric curves minimize peripheral oblique astigmatism.\n'
+        'Transposition bridges the gap between surgical prescription and laboratory surfacing!';
   }
 
   String _lookupFormula(String input) {
-    if (input.contains('prentice') || input.contains('prism')) {
-      return '📐 **Prentice\'s Rule Formula:**\n\nΔ = c × F\n\n• Δ = Induced prismatic power (prism diopters)\n• c = Decentration in centimetres (cm = mm ÷ 10)\n• F = Dioptric lens power (D)';
-    }
-    if (input.contains('tilt') || input.contains('pantoscopic') || input.contains('martin')) {
-      return '📐 **Martin\'s Tilt Formulas:**\n\n• Induced Sphere: ΔFs = F × [sin²(α) / (2n)]\n• Induced Cylinder: Fcyl = F × tan²(α)\nWhere α is the pantoscopic tilt angle, and n is the refractive index.';
-    }
-    if (input.contains('spherical equivalent') || input.contains('se')) {
-      return '📐 **Spherical Equivalent Formula:**\n\nSE = Sphere + (Cylinder ÷ 2)\n\nNote: Axis is discarded.';
-    }
-    if (input.contains('vertex')) {
-      return '📐 **Vertex Distance Formula:**\n\nF₂ = F₁ / (1 − d × F₁)\n\nWhere d = vertex distance in metres (e.g. 12mm = 0.012m)';
-    }
-    if (input.contains('oblique') || input.contains('cross')) {
-      return '📐 **Power in Oblique Meridian:**\n\nDt = Ds + Dc × sin²(θ)\n\nWhere θ = angle between cylinder axis and the meridian of interest.';
-    }
-    return '📐 **Transposition & Optical Formulas:**\n\n'
-        '1. **Simple Transposition:** New Sphere = S + C, New Cyl = −C, New Axis = Axis ± 90°\n'
-        '2. **Spherical Equivalent:** SE = S + C/2\n'
-        '3. **Vertex Distance:** F₂ = F₁ / (1 − d·F₁)\n'
-        '4. **Prentice\'s Rule:** Δ = c × F\n'
-        '5. **Oblique Meridian:** Dt = Ds + Dc × sin²(θ)\n'
-        '6. **Martin\'s Tilt Cylinder:** Fcyl = F × tan²(α)\n\n'
-        'Ask me about any specific formula for a deeper explanation!';
+    return '📐 **Core Ophthalmic Formulas Reference:**\n\n'
+        '• **Transposition**: New Sphere = Sphere + Cyl, New Cyl = -Cyl, New Axis = Axis ± 90°\n'
+        '• **Spherical Equivalent**: SE = Sphere + (Cyl / 2)\n'
+        '• **Prentice\'s Rule**: Δ = c × F (c in cm, F in D)\n'
+        '• **Vertex Distance**: F₂ = F₁ / (1 - d × F₁) (d in metres)\n'
+        '• **Keratometry**: r = 337.5 / K (r in mm, K in D)\n'
+        '• **Javal\'s Rule**: Spectacle Cyl = 1.25 ΔK - 0.50 D ATR';
   }
 
   String _smallTalkResponse(String input) {
-    if (input.contains('thanks') || input.contains('thank you')) {
-      return '😊 You\'re welcome, $_studentName! Remember — every question you ask makes you a better optometrist. Keep going!';
+    return 'You\'re very welcome, $_studentName! Always delighted to sharpen optical calculations together. What topic would you like to master next?';
+  }
+
+  String _unknownResponse(String input) {
+    return '🤔 I didn\'t quite catch that optical concept. You can:\n'
+        '• **Type any prescription** (e.g. `+2.00 / -1.50 x 90`)\n'
+        '• **Type K readings** (e.g. `43.00 @ 180 / 44.50 @ 90`)\n'
+        '• Or choose from the options below:';
+  }
+
+  String getDailyTip() {
+    if (_dailyTips.isNotEmpty) {
+      return _dailyTips[DateTime.now().second % _dailyTips.length];
     }
-    if (input.contains('great') || input.contains('awesome') || input.contains('good job')) {
-      return '🙌 Thank you! Now let\'s keep that momentum going. Say "test me" when you\'re ready for your next challenge!';
-    }
-    return '😄 Happy to help! Shall we get back to some practice? Just say "test me" or ask me anything about transpositions!';
+    return _builtInTips[DateTime.now().second % _builtInTips.length];
   }
 
-  String _praiseFollowUp() {
-    final praises = [
-      '🌟 Want to try another question? Say "test me"!',
-      '⚡ You\'re on a roll! Ready for a harder one? Say "test me hard"!',
-      '🎯 Great accuracy! Your skills are building up. Check your progress in the Dashboard tab.',
-    ];
-    return praises[DateTime.now().second % praises.length];
-  }
+  List<OptiBotMessage> get history => List.unmodifiable(_history);
 
-  String _unknownResponse(String userInput) {
-    return '🤖 I\'m not sure I understood that. Here\'s what I can help with:\n\n'
-        '• **Explanations:** "Explain transposition" / "What is toric?"\n'
-        '• **Examples:** "Show me an example"\n'
-        '• **Formulas:** "What\'s the formula for SE?"\n'
-        '• **Testing:** "Test me" / "Quiz me"\n'
-        '• **Hints:** "Give me a hint"\n'
-        '• **Clinical:** "Why does this matter in clinic?"\n\n'
-        'Try one of these! 😊';
-  }
-
-  String _getDailyTip() {
-    if (_dailyTips.isEmpty) return _builtInTips[DateTime.now().dayOfYear % _builtInTips.length];
-    return _dailyTips[DateTime.now().dayOfYear % _dailyTips.length];
-  }
-
-  String _extractTopic(String input) {
-    // Remove common question words to isolate the topic
-    return input
-        .replaceAll(RegExp(r'(what is|what are|explain|tell me about|describe|show me|example of|how to calculate)\s*'), '')
-        .trim();
-  }
-
-  String _followUp(String text) => '💬 $text';
-  String _tip(String text) => '💡 $text';
-
-  OptiBotMessage _msg(String text) => OptiBotMessage(
+  OptiBotMessage _msg(String text, {List<OptiBotChoiceOption>? options, Prescription? parsedRx}) => OptiBotMessage(
         text: text,
         isBot: true,
         timestamp: DateTime.now(),
+        options: options,
+        parsedRx: parsedRx,
       );
 
-  // ── Built-in fallback knowledge ────────────────────────────────────────────
-
   static const Map<String, String> _builtInConcepts = {
-    'transposition': 'Converting between plus and minus cylinder notation. Steps: (1) New sphere = S + C, (2) New cylinder = −C, (3) New axis = axis ± 90°.',
-    'spherical equivalent': 'SE = Sphere + Cylinder/2. Represents overall lens power as a single sphere value. Axis is discarded.',
-    'toric transposition': 'Surface tooling form used in lens manufacturing. Front spherical base curve (standard +6.00 D), back ocular base curve = sphere − front curve along axis, and cross curve = ocular base curve + cylinder at 90° away.',
-    'vertex distance': 'Compensation for power change when lens position changes. F2 = F1 / (1 − d×F1)',
-    'axis': 'Orientation of cylinder in degrees (1–180°). Rotates by 90° in transposition.',
-    'cylinder': 'Corrects astigmatism. Power in one meridian only. Sign flips in transposition.',
-    'prentice rule': 'Prentice\'s Rule: Δ = c × F (c in cm, F in diopters). Unintended decentration induces prism causing asthenopia or diplopia.',
-    'pantoscopic tilt': 'Forward frame tilt (8°-12°). Tilted lenses induce cylinder parallel to tilt axis: Fcyl = F × tan²(α).',
-    'wavefront': 'Higher-order optical aberrations mapped via Zernike polynomials (coma, spherical aberration) beyond spherocylindrical defocus.',
-    'abbe value': 'Measures chromatic dispersion: ν = (nd - 1) / (nF - nC). High index materials with low Abbe cause transverse chromatic fringing.',
-    'knapp law': 'For axial ametropia, spectacle lenses placed at the anterior focal point (15mm) keep retinal image size constant, avoiding aniseikonia.',
+    'transposition': 'Converting between plus and minus cylinder notation without changing lens power.',
+    'spherical equivalent': 'SE = Sphere + Cylinder/2. Places the circle of least confusion on the retina.',
+    'keratometry': 'Measures anterior corneal curvature (r = 337.5 / K). ΔK = |K2 - K1|. Javal: Cyl = 1.25ΔK - 0.50 ATR.',
+    'prentice rule': 'Prentice\'s Rule: Δ = c × F (c in cm, F in D). Unintended decentration induces prism causing asthenopia.',
+    'vertex distance': 'Power compensation when moving lens closer to/farther from eye: F2 = F1 / (1 - d × F1).',
   };
 
   static const List<String> _builtInTips = [
-    '💡 Remember the mnemonic: ADD, FLIP, ROTATE — the three steps of simple transposition!',
-    '💡 Always check your axis is between 1° and 180° after transposition.',
-    '💡 The spherical equivalent places the circle of least confusion on the retina.',
-    '💡 Ophthalmologists write plus cylinder; optometrists use minus cylinder. Transposition bridges the two!',
-    '💡 Practice makes permanent — not just perfect. Make sure you\'re practising correctly!',
-    '💡 If your axis result is 0° or 180°, double-check — valid range is 1° to 180°.',
-    '💡 A quick check: the optical power should be the same in both transposed forms. Use the optical cross to verify!',
+    'Remember the mnemonic: ADD, FLIP, ROTATE — the three laws of simple transposition!',
+    'Always verify your axis is strictly between 1° and 180° in standard TABO notation.',
+    'Javal’s Rule accounts for the crystalline lens producing ~0.50 D of physiological ATR astigmatism.',
+    'Prentice Rule: Moving a plus lens out induces Base Out; moving a minus lens out induces Base In!',
+    'Inter-eye K reading asymmetry > 1.00 D is the earliest clinical warning sign for suspect keratoconus.',
   ];
-}
-
-extension _DateTimeExt on DateTime {
-  int get dayOfYear {
-    final startOfYear = DateTime(year, 1, 1);
-    return difference(startOfYear).inDays;
-  }
 }

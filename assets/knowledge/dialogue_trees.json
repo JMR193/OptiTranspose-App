@@ -1,1 +1,115 @@
-{"trees": []}
+{
+  "trees": [
+    {
+      "id": "tree_prentice_diplopia",
+      "topic": "prentice diplopia",
+      "title": "Clinical Mystery: The Anisometropic Patient's Diplopia",
+      "initialPrompt": "👨‍⚕️ **Clinical Scenario**: Your patient is prescribed:\n• **OD**: −5.00 DS\n• **OS**: −1.00 DS\n\nThey complain of severe double vision (diplopia) and headaches when reading downward through the bottom of their bifocals (8mm down from the distance optical centers).\n\nWhat is the primary optical cause of their vertical diplopia?",
+      "options": [
+        {
+          "label": "A. Spherical Aberration",
+          "payload": "Spherical Aberration in bifocals",
+          "isCorrect": false,
+          "feedback": "❌ Not quite. Spherical aberration affects marginal ray clarity, but doesn't induce vertical binocular image splitting."
+        },
+        {
+          "label": "B. Differential Vertical Prism (Prentice)",
+          "payload": "Differential Vertical Prism from Prentice's Rule",
+          "isCorrect": true,
+          "feedback": "🎉 **Correct!** Because OD (−5.00 D) and OS (−1.00 D) have a 4.00 D power disparity, reading 8mm (0.8 cm) inferiorly induces differential vertical prism:\n• OD: 0.8 cm × 5.00 D = 4.00Δ Base Down\n• OS: 0.8 cm × 1.00 D = 0.80Δ Base Down\n• Vertical Imbalance: 4.00Δ − 0.80Δ = **3.20Δ Base Down OD**!\n\nHumans can typically tolerate only ≤0.50Δ to 1.00Δ of vertical prism before fusion breaks down into vertical diplopia.",
+          "followUpPrompt": "What is the gold standard clinical dispensing solution for this vertical prismatic imbalance?",
+          "followUpOptions": [
+            {
+              "label": "Slab-off (Bicentric) Grinding",
+              "payload": "Slab-off bicentric grinding",
+              "isCorrect": true,
+              "feedback": "🌟 **Brilliant!** Slab-off grinding adds base-up prism to the more minus lens (OD) across the lower reading portion, perfectly neutralizing the vertical imbalance!"
+            },
+            {
+              "label": "Increase Pantoscopic Tilt",
+              "payload": "Increase pantoscopic tilt",
+              "isCorrect": false,
+              "feedback": "❌ Increasing pantoscopic tilt would only tilt the lens planes and induce unwanted astigmatism without fixing vertical prismatic disparity."
+            }
+          ]
+        },
+        {
+          "label": "C. Abbe Chromatic Dispersion",
+          "payload": "Abbe Chromatic Dispersion",
+          "isCorrect": false,
+          "feedback": "❌ Chromatic dispersion creates color fringing (rainbow haloes), not vertical diplopia."
+        }
+      ]
+    },
+    {
+      "id": "tree_keratoconus_screening",
+      "topic": "keratoconus screening",
+      "title": "Corneal Diagnostics: Suspect Keratoconus Screening",
+      "initialPrompt": "👁️ **Corneal Case**: A 22-year-old patient's keratometry shows:\n• **OD**: 43.25 @ 180 / 44.50 @ 90\n• **OS**: 47.50 @ 170 / 51.00 @ 80\n\nWhat is the most critical clinical red flag in these K readings?",
+      "options": [
+        {
+          "label": "A. High Inter-Eye Asymmetry (>1.00 D) & Steep K",
+          "payload": "High Inter-Eye Asymmetry and Steep K",
+          "isCorrect": true,
+          "feedback": "🎉 **Spot on!** Mean K for OD is 43.88 D, while Mean K for OS is 49.25 D (an inter-eye variation of **5.37 D**!). Furthermore, OS steep K is 51.00 D (>47.00 D). This is a definitive clinical red flag for unilateral/asymmetric keratoconus.",
+          "followUpPrompt": "What diagnostic confirmation should you order immediately before prescribing contact lenses or refractive surgery?",
+          "followUpOptions": [
+            {
+              "label": "Corneal Tomography (Pentacam / Anterior Segment OCT)",
+              "payload": "Corneal Tomography Pentacam",
+              "isCorrect": true,
+              "feedback": "🌟 **Exact clinical protocol!** Scheimpflug tomography (Pentacam) evaluates posterior corneal elevation and pachymetry maps to confirm ectasia."
+            },
+            {
+              "label": "Duochrome Red-Green Test",
+              "payload": "Duochrome test",
+              "isCorrect": false,
+              "feedback": "❌ The duochrome test only balances spherical endpoints in refraction; it cannot evaluate corneal structural pathology."
+            }
+          ]
+        },
+        {
+          "label": "B. Normal Symmetrical Corneas",
+          "payload": "Normal Symmetrical Corneas",
+          "isCorrect": false,
+          "feedback": "❌ A 5.37 D inter-eye difference is far outside the physiological symmetry limit (<1.00 D)."
+        }
+      ]
+    },
+    {
+      "id": "tree_bvd_contact_lens",
+      "topic": "bvd contact lens",
+      "title": "Refractive Vertex Shift: Glasses to Contact Lenses",
+      "initialPrompt": "👓 **Refractive Challenge**: A patient's spectacle prescription is **−10.00 DS** refracted at a 12mm vertex distance. They want to be fitted with soft contact lenses.\n\nWill the contact lens power require MORE minus or LESS minus than the glasses?",
+      "options": [
+        {
+          "label": "A. LESS Minus (e.g. −8.75 to −9.00 D)",
+          "payload": "Less minus for contact lenses",
+          "isCorrect": true,
+          "feedback": "🎉 **Correct!** As a minus lens moves closer to the cornea (d = 12mm → 0mm), diverging light has less space to diverge, increasing its effective minus power at the eye.\n\nUsing **F_cl = F_spec / (1 − d × F_spec)**:\nF_cl = −10.00 / (1 − 0.012 × (−10.00)) = −10.00 / 1.12 = **−8.93 D** (dispensed as **−9.00 DS**).",
+          "followUpPrompt": "What would happen if you incorrectly ordered −10.00 DS contact lenses without compensating for vertex distance?",
+          "followUpOptions": [
+            {
+              "label": "Patient is Over-Minused (Accommodative Asthenopia)",
+              "payload": "Patient is over-minused with asthenopia",
+              "isCorrect": true,
+              "feedback": "🌟 **Clinical Master!** An uncompensated −10.00 D contact lens delivers −11.36 D of effective power at the spectacle plane, severely over-minusing the patient and triggering constant ciliary spasm, headaches, and near asthenopia!"
+            },
+            {
+              "label": "Patient is Under-Minused (Blurry Distance Vision)",
+              "payload": "Patient is under-minused",
+              "isCorrect": false,
+              "feedback": "❌ The patient would be over-minused, not under-minused."
+            }
+          ]
+        },
+        {
+          "label": "B. MORE Minus (e.g. −11.25 D)",
+          "payload": "More minus for contact lenses",
+          "isCorrect": false,
+          "feedback": "❌ Incorrect! Plus lenses require more plus in contact lenses; minus lenses require LESS minus in contact lenses!"
+        }
+      ]
+    }
+  ]
+}

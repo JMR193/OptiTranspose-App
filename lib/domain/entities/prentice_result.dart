@@ -63,21 +63,21 @@ class PrenticeResult {
     final vPrism = (rawVPrism * 100).round() / 100.0;
 
     // Determine Base Direction:
-    // Plus lens behaves like two prisms base-to-base:
-    // Moving optical center temporal (out) moves optical center away from pupil -> pupil is looking through nasal base -> Base In.
+    // Plus lens behaves like two prisms base-to-base (thickest at optical center):
+    // Decentering optical center temporal (out) places the thick prism base temporal to the pupil -> Base Out (BO).
     // Standard rule:
     // Decentration out (temporal):
-    //   Plus lens: Base Out
-    //   Minus lens: Base In
+    //   Plus lens: Base Out (BO)
+    //   Minus lens: Base In (BI)
     // Decentration in (nasal):
-    //   Plus lens: Base In
-    //   Minus lens: Base Out
+    //   Plus lens: Base In (BI)
+    //   Minus lens: Base Out (BO)
     // Decentration up (superior):
-    //   Plus lens: Base Up
-    //   Minus lens: Base Down
+    //   Plus lens: Base Up (BU)
+    //   Minus lens: Base Down (BD)
     // Decentration down (inferior):
-    //   Plus lens: Base Down
-    //   Minus lens: Base Up
+    //   Plus lens: Base Down (BD)
+    //   Minus lens: Base Up (BU)
 
     HorizontalBase hBase = HorizontalBase.none;
     if (hPrism > 0.05) {

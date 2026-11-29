@@ -149,6 +149,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
               letterSpacing: 0.5,
             ),
           ),
+          const SizedBox(height: 10),
+          Text(
+            '⚕️ For educational and training purposes only. Not for direct clinical diagnostic or surgical use.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: Colors.white.withValues(alpha: 0.6),
+              fontFamily: 'Poppins',
+            ),
+          ),
         ],
       ),
     );

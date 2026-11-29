@@ -22,6 +22,8 @@ import '../../presentation/screens/tools/accommodation_screen.dart';
 import '../../presentation/screens/tools/binocular_aca_screen.dart';
 import '../../presentation/screens/tools/cct_iop_screen.dart';
 import '../../presentation/screens/tools/abbreviations_screen.dart';
+import '../../presentation/screens/tools/keratometry_screen.dart';
+import '../../presentation/screens/tools/optical_glossary_screen.dart';
 import '../../presentation/screens/quiz/speed_challenge_screen.dart';
 import '../../presentation/screens/widgets/widget_gallery_screen.dart';
 
@@ -109,7 +111,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/optibot',
-        builder: (context, state) => const OptiBotChatScreen(),
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return OptiBotChatScreen(
+            initialPrompt: extra?['initialPrompt'] as String?,
+          );
+        },
       ),
       GoRoute(
         path: '/settings',
@@ -154,6 +161,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tools/abbreviations',
         builder: (context, state) => const AbbreviationsScreen(),
+      ),
+      GoRoute(
+        path: '/tools/keratometry',
+        builder: (context, state) => const KeratometryScreen(),
+      ),
+      GoRoute(
+        path: '/tools/optical-glossary',
+        builder: (context, state) => const OpticalGlossaryScreen(),
       ),
       GoRoute(
         path: '/widgets',

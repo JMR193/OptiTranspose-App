@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Web-4CAF50)](#platform-support)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20Riverpod-blueviolet)](#architecture)
 [![Database](https://img.shields.io/badge/Offline%20DB-Hive%20NoSQL-E91E63)](#data-layer)
-[![Tests](https://img.shields.io/badge/Tests-32%2F32%20Passing-success)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-38%2F38%20Passing-success)](#testing)
 [![Dedication](https://img.shields.io/badge/Dedicated%20to-Datta-ff4081?logo=heart&logoColor=white)](#-special-dedication)
 
 > **The premier offline clinical refraction, spectacle transposition, interactive optical cross simulation, and ophthalmic optics education suite for optometrists, ophthalmologists, dispensing opticians, and vision science students.**
@@ -23,9 +23,13 @@
 OptiTranspose is designed from the ground up to bridge the gap between abstract optical theory and high-stakes clinical refraction:
 
 - **100% Offline & Private**: Zero external network dependencies. Patient refractions, calculations, and student progress are securely stored on-device using encrypted local keystores and high-performance Hive storage.
+- **Dual-Eye (OD & OS) Simultaneous Input**: Clinicians rarely transpose one eye at a time. Enter and transpose both Right Eye (OD) and Left Eye (OS) on the same screen with quick "Copy OD ➔ OS", "Swap OD ⇄ OS", and "Plano Reset" shortcuts.
+- **Step-by-Step Breakdown & The 3 Golden Rules**: Toggle "Show Steps" to inspect the 3 foundational rules (ADD algebraic sum, FLIP cylinder sign, ROTATE $\pm 90^\circ$ orthogonal axis) applied to your exact prescription numbers.
 - **Strict Ophthalmic TABO Standard**: Calibrated polar coordinate conversions ensure the **90° meridian points strictly vertical (superior / 12 o'clock)** and the **180° meridian lies horizontally**, maintaining standard counterclockwise rotation.
-- **Step-by-Step Algebraic Proofs**: Every transposition and vertex conversion provides mathematical breakdowns with clinical hints and common mistake warnings (E001–E004).
-- **Gamified Spaced Repetition (SM-2)**: Retain clinical optics through daily streak challenges, 5-tier speed runs, and intelligent memory consolidation.
+- **Input Validation & Diopter Stepper**: Restricts inputs to valid clinical increments ($0.25\text{ D}$ steps for power, $1\text{--}180^\circ$ for axis) with direct $+ / -$ stepper buttons and quick chips to prevent typos.
+- **Interactive Optical Cross Visualizer**: 2D cross diagram displaying powers at the two principal meridians (90° apart) with live eye-switching (OD vs OS).
+- **Practice Quiz & Self-Testing**: Generate random clinical prescriptions with instant mental transposition practice and comprehensive quiz modes.
+- **Prescription Guide & Optical Glossary**: In-depth educational reference explaining How to Read an Eye Prescription and a 30+ term A–Z Optical Glossary.
 
 ---
 
@@ -122,7 +126,7 @@ The test suite validates pure mathematical correctness against verified clinical
 flutter test
 ```
 
-### Verified Test Matrix (32/32 Passing)
+### Verified Test Matrix (38/38 Passing)
 - [x] Simple Transposition: Minus cyl $\leftrightarrow$ Plus cyl (axes $\le 90^\circ$ and $> 90^\circ$)
 - [x] Spherical Equivalent: Myopic, hyperopic, and mixed astigmatism
 - [x] Spherocylindrical Vertex Distance: Independent dual-meridian compensation
@@ -131,6 +135,7 @@ flutter test
 - [x] Euler's Formula: Intermediate meridian power calculation
 - [x] Prentice's Rule: Prismatic displacement and Base In/Out/Up/Down vectors
 - [x] ANSI Z80.1 (2020): Sphere, cylinder, and variable axis tolerances
+- [x] Keratometry & Astigmatism: Flat/Steep K, corneal astigmatism, Javal's rule, WTR/ATR classification, ectasia risk screening
 - [x] Clinical Tools: Snellen/logMAR, Hofstetter accommodation, AC/A ratios, CCT nomograms
 - [x] Robustness: European comma parsing, Unicode minus signs, and division-by-zero guards
 

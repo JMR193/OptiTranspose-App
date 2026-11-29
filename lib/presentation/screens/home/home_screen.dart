@@ -473,7 +473,7 @@ class HomeTab extends ConsumerWidget {
       ),
       (
         'Clinical Cases',
-        '10 real-world stories',
+        '15 real-world clinical cases',
         Icons.medical_services_rounded,
         const Color(0xFFAF52DE), // Apple Purple
         '/cases'
@@ -603,6 +603,20 @@ class HomeTab extends ConsumerWidget {
         const Color(0xFFFF9500), // Apple Orange
         '/learn/lesson/subjective_refraction',
       ),
+      (
+        'K Readings & Variation',
+        'WTR/ATR, Javal & ectasia risk',
+        Icons.radar_rounded,
+        const Color(0xFF00C7BE), // Apple Teal
+        '/tools/keratometry',
+      ),
+      (
+        'Rx Guide & Glossary',
+        'How to read Rx & optical terms',
+        Icons.menu_book_outlined,
+        const Color(0xFF5856D6), // Apple Indigo
+        '/tools/optical-glossary',
+      ),
     ];
 
     return GridView.count(
@@ -675,59 +689,95 @@ class HomeTab extends ConsumerWidget {
   }
 
   Widget _buildClinicalTipCard(BuildContext context, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        color: AppColors.primary.withValues(alpha: isDark ? 0.25 : 0.08),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.25),
+    const pearlText = 'When moving a plus lens closer to the eye (vertex reduction), it loses effective power and requires more plus. A minus lens gains effective power and requires less minus!';
+
+    return BouncingTapWidget(
+      scaleFactor: 0.97,
+      onTap: () {
+        context.push(
+          '/optibot',
+          extra: {'initialPrompt': 'Explain this clinical pearl in detail: $pearlText'},
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          color: AppColors.primary.withValues(alpha: isDark ? 0.25 : 0.08),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.25),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text('💡', style: TextStyle(fontSize: 16)),
                 ),
-                child: const Text('💡', style: TextStyle(fontSize: 16)),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                'Clinical Pearl of the Day',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: AppColors.primary,
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Clinical Pearl of the Day',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.auto_awesome_rounded, size: 12, color: AppColors.primary),
+                      SizedBox(width: 4),
+                      Text(
+                        'Tap to Learn',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                          fontFamily: 'Poppins',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              '“$pearlText”',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                fontStyle: FontStyle.italic,
+                fontFamily: 'Poppins',
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            '“When moving a plus lens closer to the eye (vertex reduction), it loses effective power and requires more plus. A minus lens gains effective power and requires less minus!”',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              fontStyle: FontStyle.italic,
-              fontFamily: 'Poppins',
             ),
-          ),
-          const SizedBox(height: 8),
-          const Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '— OptiBot Socratic Tutor',
-              style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Poppins'),
+            const SizedBox(height: 8),
+            const Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '— OptiBot Socratic Tutor',
+                style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Poppins'),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

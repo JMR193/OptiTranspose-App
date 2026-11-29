@@ -225,6 +225,15 @@ class SettingsScreen extends ConsumerWidget {
                 style: TextStyle(fontFamily: 'Poppins', fontSize: 12),
               ),
             ),
+            const Divider(height: 1),
+            const ListTile(
+              leading: Icon(Icons.health_and_safety_outlined, color: AppColors.accent),
+              title: Text('Clinical & Educational Disclaimer', style: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                'OptiTranspose is engineered strictly as an educational study and training tool for students and practitioners. Calculations and nomograms must be independently confirmed before clinical dispensing or surgical interventions.',
+                style: TextStyle(fontFamily: 'Poppins', fontSize: 11, color: Colors.grey),
+              ),
+            ),
           ]),
         ],
       ),

@@ -112,3 +112,17 @@ Researched and documented comprehensive educational curriculum for optometrists 
 - `lesson_screen.dart`: Implemented comprehensive step-by-step curricula with formulas, worked examples, and clinical traps for all 6 new topics.
 - `concepts_qa.json`: Enriched OptiBot with answers on 6/6 acuity, subjective refraction protocols, JCC rules, duochrome RAM-GAP, and optometry abbreviations.
 - Bug Fixes: Fixed missing `Prescription` import in `daily_session_screen.dart`, added `context` parameter to `_badgesCard` in `progress_screen.dart`, resolved invalid method in `widget_data_service.dart`, verified 0 analyzer issues with `dart analyze`.
+
+## Keratometry (K) Readings Variation Finder & Clinical Fixes (2026-11)
+- **New Clinical Entity**: `keratometry_result.dart` (`SingleEyeKeratometry`, `KeratometryVariationReport`).
+  - Implements $r = 337.5 / K$, corneal toricity ($\Delta K$), WTR/ATR/Oblique/Spherical classification.
+  - 90° orthogonality verifier for irregular astigmatism / ectasia detection.
+  - Javal's Rule ($\text{Cyl} = 1.25\Delta K \pm 0.50\,\text{D}$) accounting for internal lenticular astigmatism.
+  - Bilateral inter-eye asymmetry screening ($|\Delta K_{\text{OD-OS}}| > 1.00\,\text{D}$ keratoconus / ectasia early warning).
+  - Fit-on-K contact lens base curve recommendations.
+- **New Interactive Screen**: `keratometry_screen.dart` (`/tools/keratometry`) with OD/OS/Bilateral tabs, live metric tiles, quick presets, and diagnostic pearls.
+- **Case Studies UX Fix**: Refactored `case_detail_screen.dart` to adapt between single scalar input (contact lens, SE diff, prism imbalance) and full spherocylinder triplet.
+- **OptiBot Personalization**: Replaced hardcoded dummy strings in `optibot_chat_screen.dart` with live `studentProvider` and `settingsProvider` states.
+- **Toric Surfacing Harmonization**: Standardized `quick_guide_screen.dart` Card 3 with $+6.00\,\text{D}$ front meniscus base curve standard.
+- **Medical Educational Disclaimers**: Added official regulatory training disclaimers in `welcome_screen.dart` and `settings_screen.dart`.
+- **Comprehensive Test Suite**: Added `Keratometry & Corneal Astigmatism Tests` to `widget_test.dart`.

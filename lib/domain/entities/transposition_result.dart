@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 import 'prescription.dart';
 
@@ -294,6 +295,140 @@ class TranspositionCalculator {
         ),
       ],
       summary: 'Tool Spec: Front ${_fmt(f1)} DS  /  Back ${_fmt(ocularBaseCurve)} DC × ${mc.axis}° / ${_fmt(ocularCrossCurve)} DC × $perpAxis°',
+      timestamp: DateTime.now(),
+    );
+  }
+
+  /// Oblique meridian power calculation (Euler's / Stokes' formula)
+  /// F(θ) = F_sph + F_cyl * sin²(θ - axis)
+  static TranspositionResult oblique(Prescription rx, double thetaDegrees) {
+    final deltaRad = (thetaDegrees - rx.axis).abs() * math.pi / 180.0;
+    final sinVal = math.sin(deltaRad);
+    final sinSquared = sinVal * sinVal;
+    final addedCylPower = rx.cylinder * sinSquared;
+    final totalPower = rx.sphere + addedCylPower;
+    final roundedPower = (totalPower * 100).round() / 100.0;
+
+    return TranspositionResult(
+      original: rx,
+      scalarResult: roundedPower,
+      type: TranspositionType.oblique,
+      steps: [
+        TranspositionStep(
+          title: 'Step 1: Identify Prescription & Target Meridian',
+          rule: 'Euler\'s formula: F(θ) = F_sph + F_cyl × sin²(θ − α)',
+          calculation: 'Sphere = ${_fmt(rx.sphere)}, Cyl = ${_fmt(rx.cylinder)}, Axis α = ${rx.axis}°, Target θ = ${thetaDegrees.toStringAsFixed(1)}°',
+          result: 'Target Meridian: ${thetaDegrees.toStringAsFixed(1)}°',
+          hint: 'The cylinder contributes zero power along its axis and 100% of its power 90° away.',
+        ),
+        TranspositionStep(
+          title: 'Step 2: Calculate Angular Difference (Δθ)',
+          rule: 'Δθ = |Target Meridian (θ) − Cylinder Axis (α)|',
+          calculation: '|${thetaDegrees.toStringAsFixed(1)}° − ${rx.axis}°|',
+          result: 'Δθ = ${(thetaDegrees - rx.axis).abs().toStringAsFixed(1)}°',
+          hint: 'At Δθ = 0°, sin²(0°) = 0. At Δθ = 90°, sin²(90°) = 1.',
+        ),
+        TranspositionStep(
+          title: 'Step 3: Compute Sine-Squared Weighting',
+          rule: 'Weight = sin²(Δθ)',
+          calculation: 'sin²(${(thetaDegrees - rx.axis).abs().toStringAsFixed(1)}°)',
+          result: sinSquared.toStringAsFixed(4),
+          hint: 'This determines the proportion of cylinder power active in the target meridian.',
+        ),
+        TranspositionStep(
+          title: 'Step 4: Calculate Total Meridian Power',
+          rule: 'F(θ) = F_sph + [F_cyl × sin²(Δθ)]',
+          calculation: '${_fmt(rx.sphere)} + [${_fmt(rx.cylinder)} × ${sinSquared.toStringAsFixed(4)}]',
+          result: '${_fmt(roundedPower)} D',
+          hint: 'This is the true dioptric refractive power along the ${thetaDegrees.toStringAsFixed(1)}° meridian.',
+        ),
+      ],
+      summary: 'Power at ${thetaDegrees.toStringAsFixed(1)}°: ${_fmt(roundedPower)} D',
+      timestamp: DateTime.now(),
+    );
+  }
+
+  /// Contact Lens vertex distance compensation (Spectacle plane → Corneal plane 0 mm)
+  /// F_CL = F_spec / (1 - d * F_spec), where d is back vertex distance in meters.
+  static TranspositionResult contactLens(Prescription rx, {double vertexDistanceMm = 12.0}) {
+    // Contact lens conversion is vertex distance conversion to 0 mm:
+    final vertexResult = vertexDistance(rx, vertexDistanceMm);
+    final clRx = vertexResult.transposed ?? rx;
+
+    return TranspositionResult(
+      original: rx,
+      transposed: clRx,
+      scalarResult: clRx.sphere,
+      type: TranspositionType.contactLens,
+      steps: [
+        TranspositionStep(
+          title: 'Step 1: Determine Corneal Plane Vertex Shift',
+          rule: 'Spectacle lens at ${vertexDistanceMm.toStringAsFixed(1)} mm moved to contact lens plane (0 mm).',
+          calculation: 'Vertex shift d = ${vertexDistanceMm.toStringAsFixed(1)} mm (${(vertexDistanceMm / 1000).toStringAsFixed(4)} m)',
+          result: 'd = ${(vertexDistanceMm / 1000).toStringAsFixed(4)} m',
+          hint: 'Moving closer to the cornea requires MORE plus or LESS minus.',
+        ),
+        ...vertexResult.steps,
+      ],
+      summary: 'Contact Lens Rx (0 mm): ${clRx.formatted}',
+      timestamp: DateTime.now(),
+    );
+  }
+
+  /// Near addition calculation (Presbyopia distance + reading add)
+  /// Reading Rx = (Dist Sphere + Add) / Dist Cyl x Axis
+  /// Intermediate Rx = (Dist Sphere + Add / 2) / Dist Cyl x Axis
+  static TranspositionResult nearAdd(Prescription rx, double addDiopters) {
+    final nearSphere = rx.sphere + addDiopters;
+    final interSphere = rx.sphere + (addDiopters / 2.0);
+
+    final nearRx = Prescription(
+      sphere: _roundTo25(nearSphere),
+      cylinder: rx.cylinder,
+      axis: rx.axis,
+    );
+    final interRx = Prescription(
+      sphere: _roundTo25(interSphere),
+      cylinder: rx.cylinder,
+      axis: rx.axis,
+    );
+
+    return TranspositionResult(
+      original: rx,
+      transposed: nearRx,
+      scalarResult: nearSphere,
+      type: TranspositionType.nearAdd,
+      steps: [
+        TranspositionStep(
+          title: 'Step 1: Identify Distance Rx & Presbyopic Add',
+          rule: 'Reading Add is applied solely to the spherical component; cylinder and axis remain constant.',
+          calculation: 'Distance: ${rx.formatted}, Near Add: +${addDiopters.toStringAsFixed(2)} D',
+          result: '+${addDiopters.toStringAsFixed(2)} D Add',
+          hint: 'Astigmatism does not change with accommodation or distance of regard.',
+        ),
+        TranspositionStep(
+          title: 'Step 2: Calculate Reading (Near) Prescription',
+          rule: 'Near Sphere = Distance Sphere + Full Add',
+          calculation: '${_fmt(rx.sphere)} + (${_fmt(addDiopters)})',
+          result: '${_fmt(nearRx.sphere)} DS',
+          hint: 'Calibrated for standard reading distance (33–40 cm).',
+        ),
+        TranspositionStep(
+          title: 'Step 3: Calculate Computer (Intermediate) Prescription',
+          rule: 'Intermediate Sphere = Distance Sphere + (Add / 2)',
+          calculation: '${_fmt(rx.sphere)} + (${_fmt(addDiopters / 2.0)})',
+          result: '${_fmt(interRx.sphere)} DS',
+          hint: 'Calibrated for screen/arm\'s length distance (60–70 cm).',
+        ),
+        TranspositionStep(
+          title: 'Step 4: Formulate Final Prescriptions',
+          rule: 'Combine new spherical power with original cylinder and axis.',
+          calculation: 'Near: ${nearRx.formatted} | Intermediate: ${interRx.formatted}',
+          result: nearRx.formatted,
+          hint: 'Bifocal, trifocal, or progressive lens design specification.',
+        ),
+      ],
+      summary: 'Near Rx: ${nearRx.formatted} (Intermediate: ${interRx.formatted})',
       timestamp: DateTime.now(),
     );
   }

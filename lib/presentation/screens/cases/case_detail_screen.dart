@@ -81,6 +81,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       axis: answerRxData['axis'] as int,
     );
 
+    final isScalar = (answerRx.cylinder == 0.0 && answerRx.axis == 0);
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Case ${c['id']}', style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600)),
@@ -140,59 +142,88 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Your Transposed Solution:',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontSize: 14),
+                    Text(
+                      isScalar ? 'Your Calculated Solution (Scalar D or Δ):' : 'Your Transposed Solution (Spherocylinder):',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontSize: 14),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _userSphereCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
-                            decoration: const InputDecoration(labelText: 'Sphere (D)', isDense: true),
-                          ),
+                    if (isScalar)
+                      TextField(
+                        controller: _userSphereCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'Enter Power or Prism (e.g. -7.75 or 1.50)',
+                          hintText: 'e.g. ${answerRx.sphere.toStringAsFixed(2)}',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                          isDense: true,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _userCylCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
-                            decoration: const InputDecoration(labelText: 'Cyl (D)', isDense: true),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _userSphereCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                              decoration: const InputDecoration(labelText: 'Sphere (D)', isDense: true),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _userAxisCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Axis (°)', isDense: true),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _userCylCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                              decoration: const InputDecoration(labelText: 'Cyl (D)', isDense: true),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _userAxisCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Axis (°)', isDense: true),
+                            ),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 44)),
                       onPressed: () {
-                        final s = double.tryParse(_userSphereCtrl.text.trim());
-                        final cl = double.tryParse(_userCylCtrl.text.trim());
-                        final a = int.tryParse(_userAxisCtrl.text.trim());
-                        if (s != null && cl != null && a != null) {
-                          final axisDiff = (a - answerRx.axis).abs();
-                          final isAxisOk = axisDiff <= 1 || axisDiff >= 179;
-                          final ok = (s - answerRx.sphere).abs() < 0.13 &&
-                              (cl - answerRx.cylinder).abs() < 0.13 &&
-                              isAxisOk;
-                          setState(() {
-                            _isUserCorrect = ok;
-                            _showAnswer = true;
-                          });
+                        if (isScalar) {
+                          final s = double.tryParse(_userSphereCtrl.text.trim());
+                          if (s != null) {
+                            final ok = (s - answerRx.sphere).abs() < 0.20;
+                            setState(() {
+                              _isUserCorrect = ok;
+                              _showAnswer = true;
+                            });
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter a valid numerical value.')),
+                            );
+                          }
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please enter valid numerical values for sphere, cylinder, and axis.')),
-                          );
+                          final s = double.tryParse(_userSphereCtrl.text.trim());
+                          final cl = double.tryParse(_userCylCtrl.text.trim());
+                          final a = int.tryParse(_userAxisCtrl.text.trim());
+                          if (s != null && cl != null && a != null) {
+                            final normA = (a % 180 == 0) ? 180 : (a % 180);
+                            final normTargetA = (answerRx.axis % 180 == 0) ? 180 : (answerRx.axis % 180);
+                            final axisDiff = (normA - normTargetA).abs();
+                            final isAxisOk = axisDiff <= 2 || axisDiff >= 178;
+                            final ok = (s - answerRx.sphere).abs() < 0.15 &&
+                                (cl - answerRx.cylinder).abs() < 0.15 &&
+                                isAxisOk;
+                            setState(() {
+                              _isUserCorrect = ok;
+                              _showAnswer = true;
+                            });
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter valid numerical values for sphere, cylinder, and axis.')),
+                            );
+                          }
                         }
                       },
                       child: const Text('Check My Answer'),
@@ -231,13 +262,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   padding: const EdgeInsets.all(18),
                   child: Column(
                     children: [
-                      const Text(
-                        'Target Prescription:',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.success),
+                      Text(
+                        isScalar ? 'Target Solution:' : 'Target Prescription:',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.success),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        answerRx.formatted,
+                        isScalar
+                            ? (answerRx.sphere >= 0 ? '+${answerRx.sphere.toStringAsFixed(2)} D / Δ' : '${answerRx.sphere.toStringAsFixed(2)} D / Δ')
+                            : answerRx.formatted,
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
@@ -250,41 +283,43 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Card(
-                elevation: 0,
-                color: isDark ? AppColors.surfaceDark : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
-                          SizedBox(width: 6),
-                          Text(
-                            'Optical Cross Verification',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontSize: 14),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      InteractiveOpticalCross(
-                        original: answerRx,
-                        transposed: answerRx.cylinder != 0 ? TranspositionCalculator.simple(answerRx).transposed : null,
-                        height: 200,
-                        enableRotation: true,
-                        showControls: true,
-                      ),
-                    ],
+              if (!isScalar) ...[
+                Card(
+                  elevation: 0,
+                  color: isDark ? AppColors.surfaceDark : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
+                            SizedBox(width: 6),
+                            Text(
+                              'Optical Cross Verification',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontSize: 14),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        InteractiveOpticalCross(
+                          original: answerRx,
+                          transposed: answerRx.cylinder != 0 ? TranspositionCalculator.simple(answerRx).transposed : null,
+                          height: 200,
+                          enableRotation: true,
+                          showControls: true,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
               Text(
                 'Clinical Explanation:',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),

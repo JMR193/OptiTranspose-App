@@ -8,6 +8,7 @@ import 'package:optitranspose/domain/entities/visual_acuity.dart';
 import 'package:optitranspose/domain/entities/accommodation_result.dart';
 import 'package:optitranspose/domain/entities/aca_ratio_result.dart';
 import 'package:optitranspose/domain/entities/cct_iop_result.dart';
+import 'package:optitranspose/domain/entities/keratometry_result.dart';
 import 'package:optitranspose/core/utils/number_parser.dart';
 import 'package:optitranspose/services/prescription_generator.dart';
 import 'package:optitranspose/services/widget_data_service.dart';
@@ -507,6 +508,111 @@ void main() {
       expect(roundtrip.level, preview.level);
       expect(roundtrip.dailyRxSphere, preview.dailyRxSphere);
       expect(roundtrip.clinicalPearlTitle, preview.clinicalPearlTitle);
+    });
+  });
+
+  group('Keratometry & Corneal Astigmatism Tests', () {
+    test('With-The-Rule Corneal Astigmatism & Javal Rule calculation', () {
+      final k = SingleEyeKeratometry.calculate(
+        k1D: 43.00,
+        k1Axis: 180,
+        k2D: 44.50,
+        k2Axis: 90,
+      );
+
+      expect(k.flatK, 43.00);
+      expect(k.steepK, 44.50);
+      expect(k.deltaK, 1.50);
+      expect(k.meanK, 43.75);
+      expect(k.isOrthogonal, isTrue);
+      expect(k.astigmatismType, CornealAstigmatismType.withTheRule);
+      // r = 337.5 / 43.0 = 7.8488 -> 7.85 mm
+      expect(k.flatRadiusMm, 7.85);
+      // Javal WTR: 1.25 * 1.50 - 0.50 = 1.375 -> rounds to -1.50 DC x 180
+      expect(k.javalSpectacleCylinder, -1.50);
+      expect(k.javalSpectacleAxis, 180);
+    });
+
+    test('Against-The-Rule Corneal Astigmatism & Javal Rule calculation', () {
+      final k = SingleEyeKeratometry.calculate(
+        k1D: 45.00,
+        k1Axis: 180,
+        k2D: 43.00,
+        k2Axis: 90,
+      );
+
+      expect(k.flatK, 43.00);
+      expect(k.flatAxis, 90);
+      expect(k.steepK, 45.00);
+      expect(k.steepAxis, 180);
+      expect(k.deltaK, 2.00);
+      expect(k.astigmatismType, CornealAstigmatismType.againstTheRule);
+      // Javal ATR: 1.25 * 2.00 + 0.50 = 3.00 DC x 180
+      expect(k.javalSpectacleCylinder, -3.00);
+      expect(k.javalSpectacleAxis, 180);
+    });
+
+    test('Non-orthogonal Irregular Astigmatism detection', () {
+      final k = SingleEyeKeratometry.calculate(
+        k1D: 43.00,
+        k1Axis: 180,
+        k2D: 45.00,
+        k2Axis: 65, // 65° separation, not 90°
+      );
+
+      expect(k.isOrthogonal, isFalse);
+      expect(k.axisSeparation, 65);
+      expect(k.astigmatismType, CornealAstigmatismType.irregular);
+    });
+
+    test('Bilateral Inter-Eye Variation & Asymmetry flagging', () {
+      final od = SingleEyeKeratometry.calculate(
+        k1D: 43.00,
+        k1Axis: 180,
+        k2D: 44.50,
+        k2Axis: 90,
+      );
+      final os = SingleEyeKeratometry.calculate(
+        k1D: 46.50,
+        k1Axis: 165,
+        k2D: 50.00,
+        k2Axis: 75,
+      );
+
+      final report = KeratometryVariationReport.evaluate(od: od, os: os);
+
+      // Mean K OD = 43.75, OS = 48.25 -> diff = 4.50 D (> 1.00 D)
+      expect(report.interEyeMeanKDifference, 4.50);
+      expect(report.hasSignificantAsymmetry, isTrue);
+      expect(report.ectasiaRiskAssessment, contains('High Probability of Keratoconus'));
+    });
+
+    test('TranspositionCalculator Oblique Meridian Power (Euler Stokes formula)', () {
+      const rx = Prescription(sphere: 2.00, cylinder: -2.00, axis: 180);
+      
+      final at180 = TranspositionCalculator.oblique(rx, 180);
+      expect(at180.scalarResult, 2.00);
+
+      final at90 = TranspositionCalculator.oblique(rx, 90);
+      expect(at90.scalarResult, 0.00);
+
+      final at45 = TranspositionCalculator.oblique(rx, 45);
+      expect(at45.scalarResult, 1.00);
+    });
+
+    test('TranspositionCalculator Contact Lens & Near Add transposition', () {
+      const distRx = Prescription(sphere: 1.00, cylinder: -0.50, axis: 90);
+      final nearResult = TranspositionCalculator.nearAdd(distRx, 2.00);
+
+      expect(nearResult.transposed!.sphere, 3.00);
+      expect(nearResult.transposed!.cylinder, -0.50);
+      expect(nearResult.transposed!.axis, 90);
+      expect(nearResult.summary, contains('Near Rx: +3.00 / -0.50 × 90°'));
+
+      const highMyope = Prescription(sphere: -8.00, cylinder: 0.00, axis: 180);
+      final clResult = TranspositionCalculator.contactLens(highMyope, vertexDistanceMm: 12.0);
+      // -8 / (1 - 0.012 * -8) = -8 / 1.096 = -7.30 -> rounds to -7.25
+      expect(clResult.transposed!.sphere, -7.25);
     });
   });
 }
